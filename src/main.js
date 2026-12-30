@@ -19,6 +19,11 @@
     evoChallengerGenome: null,
     evoSpeed: 1,
     evoRestartTimer: null,
+    lanMode: 'pvp', // 'pvp' | 'ai_duel'
+    duelAi0: null,
+    duelAi1: null,
+    duelProfiles: [null, null],
+    duelSpeed: 1,
     lan: new MF.LanClient(),
     lanTeam: 0,
     rafId: null,
@@ -189,6 +194,23 @@
         this.openLanModal();
       });
       $('btnCloseLan').addEventListener('click', () => this.closeLanModal());
+      $('tabLanPvp').addEventListener('click', () => this.setLanMode('pvp'));
+      $('tabLanDuel').addEventListener('click', () => this.setLanMode('ai_duel'));
+      $('btnCopyDna').addEventListener('click', () => this.handleCopyDna());
+      $('btnGoTrainFromDuel').addEventListener('click', () => {
+        this.closeLanModal();
+        this.startEvoMatch();
+      });
+      $('btnAsyncDuel').addEventListener('click', () => this.handleAsyncDuel());
+      document.querySelectorAll('.evo-btn[data-duel-speed]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.duelSpeed = Number(btn.dataset.duelSpeed) || 1;
+          document.querySelectorAll('.evo-btn[data-duel-speed]').forEach((b) =>
+            b.classList.toggle('active', b === btn)
+          );
+          this.toast(`斗蛐蛐观战倍速：${this.duelSpeed}x`);
+        });
+      });
       $('btnLanCancel').addEventListener('click', () => {
         this.lan.leaveRoom();
         this.setLanView('idle');
@@ -251,10 +273,14 @@
       $('btnHome').addEventListener('click', () => this.goHome());
       $('btnBackHome').addEventListener('click', () => this.goHome());
       $('btnReplay').addEventListener('click', () => {
-        if (this.core && this.core.mode === 'lan') {
+        if (this.core && (this.core.mode === 'lan' || this.core.mode === 'ai_duel')) {
           this.lan.requestRematch();
           $('btnReplay').disabled = true;
           $('btnReplay').textContent = '已准备，等对手...';
+          return;
+        }
+        if (this.core && this.core.mode === 'async_duel') {
+          this.startDuelBattle({ mode: 'async_duel', profiles: this.duelProfiles });
           return;
         }
         this.startBattle({
@@ -317,11 +343,15 @@
         this.toast(`已加入房间 ${code}（红方）`);
       });
 
-      this.lan.on('start', ({ code, seed }) => {
+      this.lan.on('start', ({ code, mode, seed, profiles }) => {
         this.lanTeam = this.lan.team;
         $('lanModal').classList.add('hidden');
         this.setLanView('idle');
-        this.startBattle({ mode: 'lan', seed, roomCode: code });
+        if (mode === 'ai_duel') {
+          this.startDuelBattle({ mode: 'ai_duel', seed, roomCode: code, profiles });
+        } else {
+          this.startBattle({ mode: 'lan', seed, roomCode: code });
+        }
       });
 
       this.lan.on('rematch_status', ({ readyCount }) => {
@@ -378,18 +408,84 @@
       }
     },
 
+    setLanMode(mode) {
+      this.lanMode = mode === 'ai_duel' ? 'ai_duel' : 'pvp';
+      const isDuel = this.lanMode === 'ai_duel';
+      $('tabLanPvp').classList.toggle('active', !isDuel);
+      $('tabLanDuel').classList.toggle('active', isDuel);
+      $('duelSetupBox').classList.toggle('hidden', !isDuel);
+      $('lanCreateTitle').textContent = isDuel ? '创建斗蛐蛐房（蓝方教练）' : '创建房间（蓝方房主）';
+      $('lanCreateSub').textContent = isDuel ? '带上你训练好的 GA 冠军 AI 联机斗蛐蛐' : '生成 4 位房号，发给同学加入';
+      if (isDuel) this.refreshDuelCard();
+      this.showLanError('');
+    },
+
+    refreshDuelCard() {
+      const p = MF.AIEvolver.getProfile($('coachNameInput').value.trim() || '我的奶蛙AI');
+      $('duelMyInfo').textContent = `出战蛐蛐：Gen ${p.gen} · ${p.style} · 适应度 ${p.fitness.toFixed(1)}`;
+    },
+
+    getMyCoachProfile() {
+      const name = ($('coachNameInput') && $('coachNameInput').value.trim()) || '我的奶蛙AI';
+      try { localStorage.setItem('milkfrog_coach_name', name); } catch (_) {}
+      return MF.AIEvolver.getProfile(name);
+    },
+
+    handleCopyDna() {
+      const code = MF.AIEvolver.exportCricketCode(this.getMyCoachProfile().name);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(() => {
+          this.toast('📋 已复制你的 AI 基因码！直接发微信给同学开斗！');
+        }).catch(() => {
+          window.prompt('复制下面这串 AI 基因码发给同学：', code);
+        });
+      } else {
+        window.prompt('复制下面这串 AI 基因码发给同学：', code);
+      }
+    },
+
+    handleAsyncDuel() {
+      const raw = $('enemyDnaInput').value.trim();
+      const enemyProfile = MF.AIEvolver.importCricketCode(raw);
+      if (!enemyProfile) {
+        this.showLanError('基因码格式无效，请粘贴同学复制的完整 MF1:... 基因码');
+        return;
+      }
+      const myProfile = this.getMyCoachProfile();
+      $('lanModal').classList.add('hidden');
+      this.startDuelBattle({ mode: 'async_duel', profiles: [myProfile, enemyProfile] });
+    },
+
+    startDuelBattle({ mode, seed, roomCode, profiles }) {
+      const p0 = (profiles && profiles[0]) || this.getMyCoachProfile();
+      const p1 = (profiles && profiles[1]) || MF.AIEvolver.getProfile('红方AI');
+      this.duelProfiles = [p0, p1];
+      this.duelAi0 = new MF.BattleAI(0, p0.genome);
+      this.duelAi1 = new MF.BattleAI(1, p1.genome);
+      this.duelSpeed = 1;
+      document.querySelectorAll('.evo-btn[data-duel-speed]').forEach((b) =>
+        b.classList.toggle('active', Number(b.dataset.duelSpeed) === 1)
+      );
+      this.startBattle({ mode, seed: seed || Date.now(), roomCode });
+    },
+
     async openLanModal() {
       $('lanModal').classList.remove('hidden');
       this.setLanView('idle');
       this.showLanError('');
-      $('lanAddrBox').innerHTML = '正在检测局域网联机服务...';
+      try {
+        const savedName = localStorage.getItem('milkfrog_coach_name');
+        if (savedName && !$('coachNameInput').value) $('coachNameInput').value = savedName;
+      } catch (_) {}
+      this.refreshDuelCard();
+      $('lanAddrBox').innerHTML = '正在检测联机服务...';
 
       const info = await this.lan.fetchLanInfo();
       if (info && info.ok) {
         const isPublic = window.location.protocol === 'https:' ||
           (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1' && !/^192\.168\.|^10\.|^172\./.test(window.location.hostname));
         if (isPublic) {
-          $('lanAddrBox').innerHTML = `✅ 公网联机服务已就绪！直接把当前网址发给同学（手机流量也能连）：<br><code>${window.location.origin}</code>`;
+          $('lanAddrBox').innerHTML = `✅ 公网联机服务已就绪！发给同学打开（手机流量也能连）：<br><code>${window.location.origin}</code>`;
         } else {
           const urls = (info.ips && info.ips.length)
             ? info.ips.map((ip) => `<code>http://${ip}:${info.port}</code>`).join(' 或 ')
@@ -398,7 +494,7 @@
         }
       } else {
         $('lanAddrBox').innerHTML =
-          '⚠️ 未检测到联机服务。<br>请先双击游戏文件夹中的 <code>启动联机服务.bat</code>（需 Node.js），再打开 <code>http://localhost:3000</code>。';
+          '💡 未检测到实时联机服（静态网页版）。<br>想实时建房请用花生壳联机链接；或者直接切到 <b>「🪲 赛博斗蛐蛐」</b> 粘贴基因码<b>免服务器开斗</b>！';
       }
     },
 
@@ -415,7 +511,8 @@
       this.showLanError('');
       try {
         await this.lan.connect();
-        this.lan.createRoom();
+        const profile = this.lanMode === 'ai_duel' ? this.getMyCoachProfile() : null;
+        this.lan.createRoom(this.lanMode, profile);
       } catch (err) {
         this.showLanError(err.message);
       }
@@ -431,7 +528,8 @@
       this.showLanError('');
       try {
         await this.lan.connect();
-        this.lan.joinRoom(code);
+        const profile = this.getMyCoachProfile();
+        this.lan.joinRoom(code, profile);
       } catch (err) {
         this.showLanError(err.message);
       }
@@ -555,13 +653,29 @@
       const is2P = opts.mode === 'local2p';
       const isLan = opts.mode === 'lan';
       const isEvo = opts.mode === 'evo';
-      document.querySelector('.p1-bar').classList.toggle('hidden', isEvo);
+      const isDuel = opts.mode === 'ai_duel' || opts.mode === 'async_duel';
+      document.querySelector('.p1-bar').classList.toggle('hidden', isEvo || isDuel);
       $('p2Bar').classList.toggle('hidden', !is2P);
       if ($('evoBar')) $('evoBar').classList.toggle('hidden', !isEvo);
+      if ($('duelBar')) $('duelBar').classList.toggle('hidden', !isDuel);
+      if ($('duelSpeedBox')) $('duelSpeedBox').classList.toggle('hidden', opts.mode === 'ai_duel');
       $('bottomHud').classList.toggle('two-p', is2P);
       document.querySelector('.p1-bar').classList.toggle('as-red', isLan && this.lanTeam === 1);
 
-      $('keyHint').textContent = isEvo
+      if (isDuel) {
+        const [p0, p1] = this.duelProfiles;
+        $('teamName0').textContent = `${p0.name} (Gen${p0.gen})`;
+        $('teamName1').textContent = `${p1.name} (Gen${p1.gen})`;
+        $('duelBlueBadge').textContent = `蓝·${p0.name} ${p0.style}`;
+        $('duelRedBadge').textContent = `红·${p1.name} ${p1.style}`;
+      } else {
+        $('teamName0').textContent = isEvo ? `冠军 Gen${MF.AIEvolver.state.generation}` : '蓝方奶蛙';
+        $('teamName1').textContent = isEvo ? '红方变异体' : '红方奶蛙';
+      }
+
+      $('keyHint').textContent = isDuel
+        ? '🪲 赛博斗蛐蛐进行中！双方训练好的 AI 自主博弈 · 拖拽画布或点小地图观战'
+        : isEvo
         ? '🧬 AI 进化观战中：蓝方【卫冕冠军】 vs 红方【变异挑战者】· 拖拽画布或点小地图自由观战'
         : is2P
         ? 'P1: 1-0 选兵 / S 憋钱 / Q 强化 / E 大笑  |  P2: U-L,M,./ 选兵 / ; 憋钱 / P / Enter'
@@ -571,7 +685,9 @@
 
       const diffNames = { easy: '简单', normal: '普通', hard: '困难', master: '大师' };
       $('modeTag').textContent =
-        isEvo
+        isDuel
+          ? (opts.mode === 'ai_duel' ? `斗蛐蛐 #${opts.roomCode || this.lan.roomCode}` : '基因码斗蛐蛐')
+          : isEvo
           ? `进化 Gen ${MF.AIEvolver.state.generation}`
           : opts.mode === 'campaign'
           ? `第${stage.id}关 ${stage.name}`
@@ -583,7 +699,7 @@
 
       $('btnPause').textContent = '暂停';
 
-      if (!isEvo) {
+      if (!isEvo && !isDuel) {
         this.buildUnitButtons(0, isLan ? this.lanTeam : 0);
         if (is2P) this.buildUnitButtons(1, 1);
       }
@@ -594,7 +710,9 @@
       this.syncHUD();
       if (!isEvo) MF.Sound.startBgm();
       this.toast(
-        isEvo
+        isDuel
+          ? `🪲 赛博斗蛐蛐开打！${this.duelProfiles[0].name} VS ${this.duelProfiles[1].name}`
+          : isEvo
           ? `🧬 第 ${MF.AIEvolver.state.totalMatches + 1} 局：蓝方 Gen ${MF.AIEvolver.state.generation} 冠军 vs 红方变异挑战者！`
           : isLan
           ? `联机开战！你是${this.lanTeam === 0 ? '蓝方（左侧城堡）' : '红方（右侧城堡）'}`
@@ -620,7 +738,7 @@
         clearTimeout(this.evoRestartTimer);
         this.evoRestartTimer = null;
       }
-      if (this.core && this.core.mode === 'lan') {
+      if (this.core && (this.core.mode === 'lan' || this.core.mode === 'ai_duel')) {
         this.lan.leaveRoom();
       }
       MF.Sound.stopBgm();
@@ -846,7 +964,15 @@
     showEndModal(winner) {
       const is2P = this.core.mode === 'local2p';
       const isLan = this.core.mode === 'lan';
-      if (isLan) {
+      const isDuel = this.core.mode === 'ai_duel' || this.core.mode === 'async_duel';
+      if (isDuel) {
+        const winProfile = this.duelProfiles[winner] || { name: winner === 0 ? '蓝方AI' : '红方AI', style: '' };
+        const mySide = this.core.mode === 'ai_duel' ? this.lanTeam : 0;
+        const iWon = winner === mySide;
+        iWon ? MF.Sound.win() : MF.Sound.lose();
+        $('endTitle').textContent = iWon ? `🏆 你的蛐蛐赢了！` : `🪲 ${winProfile.name} 胜出！`;
+        $('endDesc').textContent = `${winProfile.name}（Gen ${winProfile.gen} ${winProfile.style}）用时 ${Math.round(this.core.time)} 秒推平对手城堡！`;
+      } else if (isLan) {
         const iWon = winner === this.lanTeam;
         iWon ? MF.Sound.win() : MF.Sound.lose();
         $('endTitle').textContent = iWon ? '联机胜利！' : '惜败一局...';
@@ -904,15 +1030,31 @@
       this.lastTs = ts;
 
       if (this.core && this.core.status === 'playing') {
-        if (this.core.mode === 'lan') {
+        if (this.core.mode === 'lan' || this.core.mode === 'ai_duel') {
           // Deterministic lockstep catch-up up to server's authoritative tick
           let steps = 0;
           while (this.core.tick < this.lan.targetTick && steps < 10 && this.core.status === 'playing') {
-            const cmds = this.lan.consumeCommands(this.core.tick);
-            if (cmds) cmds.forEach((cmd) => this.applyLanCommand(cmd));
+            if (this.core.mode === 'ai_duel') {
+              this.duelAi0.update(this.FIXED_DT, this.core);
+              this.duelAi1.update(this.FIXED_DT, this.core);
+            } else {
+              const cmds = this.lan.consumeCommands(this.core.tick);
+              if (cmds) cmds.forEach((cmd) => this.applyLanCommand(cmd));
+            }
             this.core.step(this.FIXED_DT);
             steps += 1;
           }
+        } else if (this.core.mode === 'async_duel') {
+          this.accum += rawDt * this.duelSpeed;
+          let steps = 0;
+          while (this.accum >= this.FIXED_DT && steps < this.duelSpeed * 4 && this.core.status === 'playing') {
+            this.duelAi0.update(this.FIXED_DT, this.core);
+            this.duelAi1.update(this.FIXED_DT, this.core);
+            this.core.step(this.FIXED_DT);
+            this.accum -= this.FIXED_DT;
+            steps += 1;
+          }
+          if (this.accum > this.FIXED_DT * 4) this.accum = 0;
         } else if (this.core.mode === 'evo') {
           this.accum += rawDt * this.evoSpeed;
           let steps = 0;
@@ -967,6 +1109,14 @@
       }
 
       if (c.mode === 'evo') return;
+      if (c.mode === 'ai_duel' || c.mode === 'async_duel') {
+        const t0 = c.teams[0], t1 = c.teams[1];
+        const st = $('duelLiveStatus');
+        if (st) {
+          st.textContent = `蓝方：击杀 ${t0.kills} / 强化 Lv${t0.powerLevel}   VS   红方：击杀 ${t1.kills} / 强化 Lv${t1.powerLevel}（用时 ${Math.floor(c.time)}s）`;
+        }
+        return;
+      }
 
       const barConfigs = c.mode === 'local2p'
         ? [{ bar: 0, team: 0 }, { bar: 1, team: 1 }]

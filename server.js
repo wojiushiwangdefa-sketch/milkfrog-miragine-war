@@ -187,7 +187,9 @@ function startMatch(room) {
   broadcast(room, {
     type: 'start',
     code: room.code,
+    mode: room.mode || 'pvp',
     seed: room.seed,
+    profiles: room.profiles || [null, null],
   });
 
   room.timer = setInterval(() => {
@@ -228,9 +230,12 @@ function handleMessage(client, msg) {
   if (msg.type === 'create') {
     leaveRoom(client);
     const code = genRoomCode();
+    const roomMode = msg.mode === 'ai_duel' ? 'ai_duel' : 'pvp';
     const room = {
       code,
+      mode: roomMode,
       players: [client, null],
+      profiles: [msg.profile || null, null],
       started: false,
       seed: 0,
       tick: 0,
@@ -240,8 +245,8 @@ function handleMessage(client, msg) {
     rooms.set(code, room);
     client.roomCode = code;
     client.team = 0;
-    client.send({ type: 'created', code, team: 0 });
-    console.log(`[Room ${code}] 房主创建房间`);
+    client.send({ type: 'created', code, team: 0, mode: roomMode });
+    console.log(`[Room ${code}] 房主创建房间 (${roomMode})`);
     return;
   }
 
@@ -259,10 +264,11 @@ function handleMessage(client, msg) {
       return;
     }
     room.players[slot] = client;
+    if (msg.profile) room.profiles[slot] = msg.profile;
     client.roomCode = code;
     client.team = slot;
-    client.send({ type: 'joined', code, team: slot });
-    console.log(`[Room ${code}] 玩家加入（阵营 ${slot === 0 ? '蓝方' : '红方'}），开始对战！`);
+    client.send({ type: 'joined', code, team: slot, mode: room.mode });
+    console.log(`[Room ${code}] 玩家加入（阵营 ${slot === 0 ? '蓝方' : '红方'}，模式 ${room.mode}），开始对战！`);
 
     if (room.players[0] && !room.players[0].closed && room.players[1] && !room.players[1].closed) {
       startMatch(room);

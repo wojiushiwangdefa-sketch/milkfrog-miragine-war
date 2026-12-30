@@ -518,6 +518,52 @@
       return { promoted, gen: s.generation, summary };
     },
 
+    getProfile(coachName) {
+      if (!this.state) this.init();
+      const s = this.state;
+      return {
+        name: (coachName || '我的奶蛙AI').slice(0, 12),
+        gen: s.generation,
+        style: s.championStyle || this.classifyStyle(s.champion),
+        fitness: Number(s.championFitness || 50),
+        genome: { ...s.champion },
+      };
+    },
+
+    /**
+     * Compact shareable DNA code (MF1:...) for async WeChat/QQ Cyber Cricket Duels!
+     */
+    exportCricketCode(coachName) {
+      const p = this.getProfile(coachName);
+      const vals = KEYS.map((k) => p.genome[k]);
+      const payload = JSON.stringify({ n: p.name, g: p.gen, f: p.fitness, v: vals });
+      const b64 = btoa(unescape(encodeURIComponent(payload)));
+      return `MF1:${b64}`;
+    },
+
+    importCricketCode(rawCode) {
+      const txt = String(rawCode || '').trim();
+      if (!txt.startsWith('MF1:')) return null;
+      try {
+        const json = decodeURIComponent(escape(atob(txt.slice(4))));
+        const data = JSON.parse(json);
+        if (!data || !Array.isArray(data.v) || data.v.length !== KEYS.length) return null;
+        const genome = {};
+        KEYS.forEach((k, i) => {
+          genome[k] = clampGene(k, Number(data.v[i]));
+        });
+        return {
+          name: String(data.n || '神秘同学AI').slice(0, 12),
+          gen: Number(data.g) || 1,
+          fitness: Number(data.f) || 50,
+          style: this.classifyStyle(genome),
+          genome,
+        };
+      } catch (_) {
+        return null;
+      }
+    },
+
     learnFromPlayerWin(core) {
       if (!this.state) this.init();
       const counts = { heavy: 0, cavalry: 0, ranged: 0, light: 0, pike: 0 };

@@ -221,9 +221,90 @@ html, body {
   font-weight: 800;
   color: #6c3a17;
   line-height: 1.55;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   user-select: text;
   -webkit-user-select: text;
+}
+
+.lan-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.lan-tab {
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 3px solid var(--outline);
+  background: #f5e5ba;
+  color: #6d3a18;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.lan-tab.active {
+  background: linear-gradient(#9b72f2, #5b37b8);
+  color: #fff;
+  box-shadow: 0 3px 0 #371d7a;
+}
+
+.duel-setup {
+  background: rgba(155, 114, 242, 0.12);
+  border: 2.5px solid #7d54d4;
+  border-radius: 16px;
+  padding: 10px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.duel-my-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.duel-my-info {
+  font-size: 13px;
+  font-weight: 900;
+  color: #48288a;
+}
+
+.duel-my-card input,
+.duel-code-row input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 2.5px solid var(--outline);
+  background: #fffef6;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--outline);
+  outline: none;
+}
+
+.duel-async-row {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.duel-code-row {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-duel-go {
+  white-space: nowrap;
+  background: linear-gradient(#ff9b54, #de461f);
+  color: #fff;
+  box-shadow: 0 3px 0 #7a260c;
 }
 
 .lan-addr-box code {

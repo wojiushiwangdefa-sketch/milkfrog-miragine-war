@@ -148,12 +148,12 @@
       return false;
     }
 
-    createRoom() {
-      return this._send({ type: 'create' });
+    createRoom(mode = 'pvp', profile = null) {
+      return this._send({ type: 'create', mode, profile });
     }
 
-    joinRoom(code) {
-      return this._send({ type: 'join', code: String(code || '').trim() });
+    joinRoom(code, profile = null) {
+      return this._send({ type: 'join', code: String(code || '').trim(), profile });
     }
 
     sendCmd(action, unitId) {
