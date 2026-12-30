@@ -362,6 +362,143 @@ html, body {
   box-shadow: 0 3px 0 #8d5120;
 }
 
+.btn-evo-entry {
+  background: linear-gradient(#85f0a2, #2ea85a);
+  color: #fff;
+  text-shadow: 0 1.5px #14542b;
+  box-shadow: 0 3px 0 #185c30;
+}
+
+/* ================= AI 进化实验室底栏 ================= */
+.evo-bar {
+  width: min(960px, 98vw);
+  background: rgba(24, 34, 52, 0.94);
+  border: 3.5px solid var(--outline);
+  border-radius: 18px;
+  padding: 8px 10px;
+  color: #fff7d6;
+  box-shadow: 0 5px 0 rgba(54, 28, 12, 0.7), inset 0 0 0 2px #7ce8a0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.evo-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.evo-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.evo-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.evo-pill.gen {
+  background: rgba(74, 212, 120, 0.25);
+  color: #9effba;
+}
+
+.evo-pill.iq b {
+  color: #ffe259;
+}
+
+.evo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.evo-btn {
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 2px solid var(--outline);
+  background: #f5e6bf;
+  color: var(--outline);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.evo-btn.active {
+  background: linear-gradient(#ffe36e, #f59c1d);
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.evo-btn.fast {
+  background: linear-gradient(#78d1ff, #2c7be0);
+  color: #fff;
+}
+
+.evo-btn.fight {
+  background: linear-gradient(#ff9b54, #de461f);
+  color: #fff;
+}
+
+.evo-btn.reset {
+  background: #d8cfc0;
+  color: #543723;
+}
+
+.evo-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.evo-dna {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.dna-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dna-track {
+  width: 44px;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.dna-track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #6ef29c, #ffe159);
+}
+
+.evo-log {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffe891;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ================= 弹窗 ================= */
 .modal {
   position: fixed;

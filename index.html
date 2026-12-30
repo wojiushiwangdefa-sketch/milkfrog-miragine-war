@@ -46,6 +46,7 @@
               <option value="master">大师（地狱级）</option>
             </select>
           </label>
+          <button class="btn-mini btn-evo-entry" id="btnEvoLab">🧬 AI进化实验室</button>
           <button class="btn-mini" id="btnToggleSoundHome">音效：开</button>
         </div>
       </div>
@@ -188,6 +189,29 @@
             </button>
           </div>
         </div>
+        <!-- AI 进化实验室观战面板（仅 evo 模式显示） -->
+        <div class="evo-bar hidden" id="evoBar">
+          <div class="evo-top">
+            <div class="evo-metrics">
+              <span class="evo-pill gen">🧬 冠军 <b id="evoGen">Gen 1</b></span>
+              <span class="evo-pill">已训练 <b id="evoTotal">0</b> 局</span>
+              <span class="evo-pill">卫冕 <b id="evoStreak">0</b> 连胜</span>
+              <span class="evo-pill iq">战术IQ <b id="evoRating">100</b></span>
+            </div>
+            <div class="evo-controls">
+              <button class="evo-btn active" data-speed="1">1x</button>
+              <button class="evo-btn" data-speed="4">4x</button>
+              <button class="evo-btn" data-speed="12">12x</button>
+              <button class="evo-btn fast" id="btnEvoFast">⚡ 特训+5局</button>
+              <button class="evo-btn fight" id="btnEvoFight">⚔️ 挑战冠军</button>
+              <button class="evo-btn reset" id="btnEvoReset" title="重置为第1代萌新AI从零观察进化">重置萌新</button>
+            </div>
+          </div>
+          <div class="evo-bottom">
+            <div class="evo-dna" id="evoDnaBars"></div>
+            <div class="evo-log" id="evoLog">等待第 1 局进化对决结果...</div>
+          </div>
+        </div>
       </footer>
 
       <div id="keyHint" class="key-hint">
@@ -218,6 +242,7 @@
   <script src="src/core/stages.js"></script>
   <script src="src/core/battleCore.js"></script>
   <script src="src/core/ai.js"></script>
+  <script src="src/core/aiEvolver.js"></script>
   <script src="src/render/frogRenderer.js"></script>
   <script src="src/render/battleView.js"></script>
   <script src="src/render/sound.js"></script>

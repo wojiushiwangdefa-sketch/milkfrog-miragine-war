@@ -14,6 +14,11 @@
     core: null,
     view: null,
     ai: new MF.BattleAI(1),
+    evoAi0: null,
+    evoAi1: null,
+    evoChallengerGenome: null,
+    evoSpeed: 1,
+    evoRestartTimer: null,
     lan: new MF.LanClient(),
     lanTeam: 0,
     rafId: null,
@@ -24,6 +29,7 @@
     currentStageIndex: 0,
 
     init() {
+      if (MF.AIEvolver) MF.AIEvolver.init();
       MF.FrogRenderer.preloadAll(() => {
         this.renderHeroPreview();
         if (this.screen === 'battle' && this.core) {
@@ -194,6 +200,48 @@
       });
 
       $('btnToggleSoundHome').addEventListener('click', () => this.toggleSound());
+      if ($('btnEvoLab')) {
+        $('btnEvoLab').addEventListener('click', () => {
+          MF.Sound.select();
+          this.startEvoMatch();
+        });
+      }
+      document.querySelectorAll('.evo-btn[data-speed]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.evoSpeed = Number(btn.dataset.speed) || 1;
+          document.querySelectorAll('.evo-btn[data-speed]').forEach((b) =>
+            b.classList.toggle('active', b === btn)
+          );
+          this.toast(`进化观战倍速：${this.evoSpeed}x`);
+        });
+      });
+      if ($('btnEvoFast')) {
+        $('btnEvoFast').addEventListener('click', () => {
+          if (!MF.AIEvolver) return;
+          MF.Sound.upgrade();
+          const res = MF.AIEvolver.runFastBatch(5);
+          this.syncEvoPanel(`⚡ 极速特训 +5 局完成！突破 ${res.promotions} 次 → Gen ${res.generation}`);
+          this.toast(`⚡ 已连打 5 局进化！当前 Gen ${res.generation}`);
+          this.startEvoMatch();
+        });
+      }
+      if ($('btnEvoFight')) {
+        $('btnEvoFight').addEventListener('click', () => {
+          MF.Sound.select();
+          if (this.evoRestartTimer) clearTimeout(this.evoRestartTimer);
+          this.startBattle({ mode: 'skirmish', difficulty: 'hard' });
+          this.toast(`⚔️ 正在挑战你训练出的 Gen ${MF.AIEvolver.state.generation} 冠军 AI！`);
+        });
+      }
+      if ($('btnEvoReset')) {
+        $('btnEvoReset').addEventListener('click', () => {
+          MF.AIEvolver.resetToRookie();
+          MF.Sound.select();
+          this.syncEvoPanel('已重置为第 1 代萌新 AI，观察它从零变强！');
+          this.toast('已重置为第 1 代萌新 AI');
+          this.startEvoMatch();
+        });
+      }
       $('btnSound').addEventListener('click', () => this.toggleSound());
       if ($('btnBgm')) {
         $('btnBgm').addEventListener('click', () => this.toggleBgm());
@@ -435,7 +483,51 @@
       });
     },
 
+    startEvoMatch() {
+      if (this.evoRestartTimer) {
+        clearTimeout(this.evoRestartTimer);
+        this.evoRestartTimer = null;
+      }
+      const evo = MF.AIEvolver;
+      if (!evo.state) evo.init();
+      const strength = Math.max(0.18, 0.42 - evo.state.generation * 0.01);
+      this.evoChallengerGenome = evo.mutate(evo.state.champion, strength);
+      this.evoAi0 = new MF.BattleAI(0, evo.state.champion);
+      this.evoAi1 = new MF.BattleAI(1, this.evoChallengerGenome);
+      this.startBattle({ mode: 'evo' });
+      this.syncEvoPanel(evo.state.history[0] ? evo.state.history[0].note : '开始自我对弈进化...');
+    },
+
+    syncEvoPanel(logText) {
+      const s = MF.AIEvolver && MF.AIEvolver.state;
+      if (!s) return;
+      $('evoGen').textContent = `Gen ${s.generation}`;
+      $('evoTotal').textContent = s.totalMatches;
+      $('evoStreak').textContent = s.championWins;
+      $('evoRating').textContent = MF.AIEvolver.calcRating(s.champion);
+      if (logText) $('evoLog').textContent = logText;
+
+      const g = s.champion;
+      const items = [
+        ['前排', g.needFrontlineBoost / 7],
+        ['奶妈', g.healerSynergyBoost / 6],
+        ['巨炮', g.cannonLateBoost / 6],
+        ['反骑', g.counterCavalryToSpear / 6],
+        ['强化', g.upgradeAggression],
+      ];
+      $('evoDnaBars').innerHTML = items
+        .map(([label, ratio]) => {
+          const pct = Math.max(8, Math.min(100, Math.round(ratio * 100)));
+          return `<span class="dna-item">${label}<span class="dna-track"><i style="width:${pct}%"></i></span></span>`;
+        })
+        .join('');
+    },
+
     startBattle(opts) {
+      if (this.evoRestartTimer) {
+        clearTimeout(this.evoRestartTimer);
+        this.evoRestartTimer = null;
+      }
       MF.Sound.unlock();
       this.currentStageIndex = opts.stageIndex ?? 0;
       const stage = opts.mode === 'campaign' ? MF.STAGES[this.currentStageIndex] : null;
@@ -444,7 +536,7 @@
         mode: opts.mode,
         stage,
         seed: opts.seed || Date.now(),
-        difficulty: opts.difficulty || $('diffSelect').value,
+        difficulty: opts.mode === 'evo' ? 'hard' : (opts.difficulty || $('diffSelect').value),
         onEvent: (type, payload) => this.handleBattleEvent(type, payload),
       });
       this.ai.reset();
@@ -458,11 +550,16 @@
 
       const is2P = opts.mode === 'local2p';
       const isLan = opts.mode === 'lan';
+      const isEvo = opts.mode === 'evo';
+      document.querySelector('.p1-bar').classList.toggle('hidden', isEvo);
       $('p2Bar').classList.toggle('hidden', !is2P);
+      if ($('evoBar')) $('evoBar').classList.toggle('hidden', !isEvo);
       $('bottomHud').classList.toggle('two-p', is2P);
       document.querySelector('.p1-bar').classList.toggle('as-red', isLan && this.lanTeam === 1);
 
-      $('keyHint').textContent = is2P
+      $('keyHint').textContent = isEvo
+        ? '🧬 AI 进化观战中：蓝方【卫冕冠军】 vs 红方【变异挑战者】· 拖拽画布或点小地图自由观战'
+        : is2P
         ? 'P1: 1-0 选兵 / S 憋钱 / Q 强化 / E 大笑  |  P2: U-L,M,./ 选兵 / ; 憋钱 / P / Enter'
         : isLan
         ? `局域网联机 · 你是【${this.lanTeam === 0 ? '蓝方(左)' : '红方(右)'}】· 1-9,0 选10兵 · S 停兵憋钱 · Q 强化 · E 大笑`
@@ -470,7 +567,9 @@
 
       const diffNames = { easy: '简单', normal: '普通', hard: '困难', master: '大师' };
       $('modeTag').textContent =
-        opts.mode === 'campaign'
+        isEvo
+          ? `进化 Gen ${MF.AIEvolver.state.generation}`
+          : opts.mode === 'campaign'
           ? `第${stage.id}关 ${stage.name}`
           : is2P
           ? '本地双人'
@@ -480,16 +579,20 @@
 
       $('btnPause').textContent = '暂停';
 
-      this.buildUnitButtons(0, isLan ? this.lanTeam : 0);
-      if (is2P) this.buildUnitButtons(1, 1);
+      if (!isEvo) {
+        this.buildUnitButtons(0, isLan ? this.lanTeam : 0);
+        if (is2P) this.buildUnitButtons(1, 1);
+      }
 
       this.screen = 'battle';
       this.view.resize();
       this.view.resetCamera();
       this.syncHUD();
-      MF.Sound.startBgm();
+      if (!isEvo) MF.Sound.startBgm();
       this.toast(
-        isLan
+        isEvo
+          ? `🧬 第 ${MF.AIEvolver.state.totalMatches + 1} 局：蓝方 Gen ${MF.AIEvolver.state.generation} 冠军 vs 红方变异挑战者！`
+          : isLan
           ? `联机开战！你是${this.lanTeam === 0 ? '蓝方（左侧城堡）' : '红方（右侧城堡）'}`
           : opts.mode === 'campaign'
           ? stage.desc
@@ -509,6 +612,10 @@
     goHome() {
       if (this.rafId) cancelAnimationFrame(this.rafId);
       this.rafId = null;
+      if (this.evoRestartTimer) {
+        clearTimeout(this.evoRestartTimer);
+        this.evoRestartTimer = null;
+      }
       if (this.core && this.core.mode === 'lan') {
         this.lan.leaveRoom();
       }
@@ -691,6 +798,10 @@
     },
 
     handleBattleEvent(type, payload) {
+      if (this.core && this.core.mode === 'evo') {
+        if (type === 'end') this.finishEvoMatch(payload.winner);
+        return;
+      }
       if (type === 'wave') MF.Sound.waveHorn();
       else if (type === 'overdrive') {
         MF.Sound.waveHorn();
@@ -703,6 +814,26 @@
         else MF.Sound.hit(payload.heavy);
       } else if (type === 'kill') MF.Sound.kill();
       else if (type === 'end') this.showEndModal(payload.winner);
+    },
+
+    finishEvoMatch(winner) {
+      if (!this.core || this.core.mode !== 'evo') return;
+      this.core.status = 'ended';
+      const res = MF.AIEvolver.recordEvolutionMatch(
+        this.evoChallengerGenome,
+        winner,
+        this.core.time,
+        this.core.teams[0].hp,
+        this.core.teams[1].hp
+      );
+      this.syncEvoPanel(res.summary);
+      this.toast(res.summary);
+      if (res.promoted) MF.Sound.upgrade();
+      this.evoRestartTimer = setTimeout(() => {
+        if (this.screen === 'battle' && this.core && this.core.mode === 'evo') {
+          this.startEvoMatch();
+        }
+      }, this.evoSpeed >= 12 ? 650 : 1400);
     },
 
     showEndModal(winner) {
@@ -720,10 +851,15 @@
         if (this.core.mode === 'campaign' && this.core.stage) {
           this.markStageCleared(this.core.stage.id);
         }
+        let evoNote = '';
+        if (this.core.mode === 'skirmish' && (this.core.difficulty === 'hard' || this.core.difficulty === 'master') && MF.AIEvolver) {
+          const learned = MF.AIEvolver.learnFromPlayerWin(this.core);
+          evoNote = `（🧬 AI 赛后进化至 Gen ${learned.gen}：${learned.lesson}！）`;
+        }
         $('endTitle').textContent = is2P ? '蓝方获胜！' : '守城并反推成功！';
         $('endDesc').textContent = is2P
           ? '蓝方奶蛙成功拆掉了红方城堡。'
-          : '你的兵种搭配碾压了红方奶蛙军团！';
+          : `你的兵种搭配碾压了红方奶蛙军团！${evoNote}`;
       } else {
         is2P ? MF.Sound.win() : MF.Sound.lose();
         $('endTitle').textContent = is2P ? '红方获胜！' : '基地失守了...';
@@ -770,6 +906,22 @@
             this.core.step(this.FIXED_DT);
             steps += 1;
           }
+        } else if (this.core.mode === 'evo') {
+          this.accum += rawDt * this.evoSpeed;
+          let steps = 0;
+          const maxSteps = this.evoSpeed * 4;
+          while (this.accum >= this.FIXED_DT && steps < maxSteps && this.core.status === 'playing') {
+            this.evoAi0.update(this.FIXED_DT, this.core);
+            this.evoAi1.update(this.FIXED_DT, this.core);
+            this.core.step(this.FIXED_DT);
+            this.accum -= this.FIXED_DT;
+            steps += 1;
+            if (this.core.time >= 145 && this.core.status === 'playing') {
+              this.finishEvoMatch(null);
+              break;
+            }
+          }
+          if (this.accum > this.FIXED_DT * 4) this.accum = 0;
         } else {
           this.accum += rawDt;
           while (this.accum >= this.FIXED_DT) {
@@ -805,6 +957,8 @@
         $(`goldText${i}`).textContent = Math.floor(t.gold);
         $(`incText${i}`).textContent = c.getIncomePerSec(i).toFixed(1);
       }
+
+      if (c.mode === 'evo') return;
 
       const barConfigs = c.mode === 'local2p'
         ? [{ bar: 0, team: 0 }, { bar: 1, team: 1 }]

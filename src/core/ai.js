@@ -63,8 +63,16 @@
   class BattleAI {
     constructor(teamId = 1, customGenome = null) {
       this.teamId = teamId;
-      this.genome = customGenome ? { ...TRAINED_GENOME, ...customGenome } : TRAINED_GENOME;
+      this.customGenome = customGenome ? { ...TRAINED_GENOME, ...customGenome } : null;
       this.thinkTimer = 0.4;
+    }
+
+    get genome() {
+      if (this.customGenome) return this.customGenome;
+      if (MF.AIEvolver && MF.AIEvolver.state && MF.AIEvolver.state.champion) {
+        return MF.AIEvolver.state.champion;
+      }
+      return TRAINED_GENOME;
     }
 
     reset() {
