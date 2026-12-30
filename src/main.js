@@ -468,6 +468,7 @@
         ? `局域网联机 · 你是【${this.lanTeam === 0 ? '蓝方(左)' : '红方(右)'}】· 1-9,0 选10兵 · S 停兵憋钱 · Q 强化 · E 大笑`
         : '1-9,0 选10兵 · 双击兵种卡或按 S 停兵憋钱 · Q 全军强化 · E 大笑 · A/D或拖拽看长地图';
 
+      const diffNames = { easy: '简单', normal: '普通', hard: '困难', master: '大师' };
       $('modeTag').textContent =
         opts.mode === 'campaign'
           ? `第${stage.id}关 ${stage.name}`
@@ -475,7 +476,7 @@
           ? '本地双人'
           : isLan
           ? `房号 ${opts.roomCode || this.lan.roomCode}`
-          : `自由战(${this.core.difficulty})`;
+          : `自由战·${diffNames[this.core.difficulty] || this.core.difficulty}`;
 
       $('btnPause').textContent = '暂停';
 

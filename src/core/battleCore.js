@@ -27,14 +27,18 @@
       this.waveTimer = C.WAVE_INTERVAL * 0.3;
       this.nextId = 1;
 
+      const isMaster = !this.stage && this.mode === 'skirmish' && this.difficulty === 'master';
       this.teams = [
         this._createTeam(0, C.BASE_MAX_HP, 0),
         this._createTeam(
           1,
-          this.stage ? this.stage.enemyBaseHp : C.BASE_MAX_HP,
-          this.stage ? this.stage.enemyIncomeBonus : 0
+          this.stage ? this.stage.enemyBaseHp : (isMaster ? Math.round(C.BASE_MAX_HP * 1.15) : C.BASE_MAX_HP),
+          this.stage ? this.stage.enemyIncomeBonus : (isMaster ? 2.5 : 0)
         ),
       ];
+      if (isMaster) {
+        this.teams[1].powerLevel = 1;
+      }
 
       this.units = [];
       this.projectiles = [];
