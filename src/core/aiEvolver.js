@@ -134,14 +134,25 @@
 
     /**
      * Record a finished Champion(team 0) vs Challenger(team 1) match.
-     * Returns { promoted, gen, summary }.
+     * Evaluates castle damage first, then frontline push & kill advantage on timeout
+     * so every match reliably rewards strictly stronger tactics!
      */
-    recordEvolutionMatch(challengerGenome, winner, timeSec, hp0, hp1) {
+    recordEvolutionMatch(challengerGenome, winner, timeSec, hp0, hp1, kills0 = 0, kills1 = 0, frontX = 1600) {
       if (!this.state) this.init();
       const s = this.state;
       s.totalMatches += 1;
 
-      const challengerWon = winner === 1 || (winner === null && hp1 > hp0 + 80);
+      let challengerWon = winner === 1;
+      if (winner === null) {
+        if (hp1 !== hp0) {
+          challengerWon = hp1 > hp0;
+        } else {
+          // Red (team 1) pushes left (smaller X is better for Red)
+          const pushScore = (1600 - frontX) / 100;
+          const killScore = (kills1 - kills0) * 0.4;
+          challengerWon = pushScore + killScore > 1.2;
+        }
+      }
       let promoted = false;
       let summary = '';
 
@@ -238,7 +249,10 @@
           core.winner,
           core.time,
           core.teams[0].hp,
-          core.teams[1].hp
+          core.teams[1].hp,
+          core.teams[0].kills,
+          core.teams[1].kills,
+          core.getFrontlineX()
         );
         if (res.promoted) promotions += 1;
       }

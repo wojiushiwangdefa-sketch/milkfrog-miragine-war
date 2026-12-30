@@ -824,7 +824,10 @@
         winner,
         this.core.time,
         this.core.teams[0].hp,
-        this.core.teams[1].hp
+        this.core.teams[1].hp,
+        this.core.teams[0].kills,
+        this.core.teams[1].kills,
+        this.core.getFrontlineX()
       );
       this.syncEvoPanel(res.summary);
       this.toast(res.summary);
