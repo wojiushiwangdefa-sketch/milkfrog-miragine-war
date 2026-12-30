@@ -919,7 +919,8 @@
             this.core.step(this.FIXED_DT);
             this.accum -= this.FIXED_DT;
             steps += 1;
-            if (this.core.time >= 145 && this.core.status === 'playing') {
+            // Only fallback-end in extreme 360s stalemate; normally always play until a castle falls!
+            if (this.core.time >= 360 && this.core.status === 'playing') {
               this.finishEvoMatch(null);
               break;
             }

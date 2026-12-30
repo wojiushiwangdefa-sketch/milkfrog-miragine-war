@@ -496,7 +496,9 @@
     }
 
     _calcDamage(attackerDef, targetDef, powerMul = 1) {
-      let dmg = attackerDef.atk * powerMul;
+      // 150s+ mega-overdrive ensures no stalemate ever drags on: units hit 1.8x harder to finish castles!
+      const dmgMul = this.time >= 150 ? 1.8 : (this.overdrive ? 1.2 : 1);
+      let dmg = attackerDef.atk * powerMul * dmgMul;
       if (targetDef && attackerDef.bonusVs && attackerDef.bonusVs[targetDef.unitClass]) {
         dmg *= attackerDef.bonusVs[targetDef.unitClass];
       }
@@ -549,7 +551,8 @@
 
       // Melee attack
       if (attackBase) {
-        this._damageBase(1 - attacker.team, Math.round(def.atk * pMul), attacker.team);
+        const baseDmgMul = this.time >= 150 ? 1.8 : (this.overdrive ? 1.2 : 1);
+        this._damageBase(1 - attacker.team, Math.round(def.atk * pMul * baseDmgMul), attacker.team);
         this.effects.push({
           type: 'hitSpark',
           x: attacker.team === 0 ? C.RIGHT_BASE_X - 36 : C.LEFT_BASE_X + 36,
