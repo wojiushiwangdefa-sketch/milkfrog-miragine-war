@@ -102,16 +102,16 @@
     renderHeroPreview() {
       const box = $('heroPreview');
       box.innerHTML = '';
-      MF.UNITS.forEach((u, idx) => {
+      MF.UNITS.forEach((u) => {
         const div = document.createElement('div');
         div.className = 'preview-item';
-        const cv = document.createElement('canvas');
-        cv.width = 96;
-        cv.height = 96;
-        MF.FrogRenderer.renderPortrait(cv, u, idx % 2 === 0 ? 0 : 1);
+        const img = document.createElement('img');
+        img.src = u.visual.sprite;
+        img.alt = u.name;
+        img.decoding = 'async';
         const label = document.createElement('span');
         label.textContent = u.name;
-        div.appendChild(cv);
+        div.appendChild(img);
         div.appendChild(label);
         box.appendChild(div);
       });
@@ -398,16 +398,17 @@
         btn.dataset.unitId = u.id;
         const keyLabel = barIndex === 0 ? P1_LABELS[idx] : P2_LABELS[idx];
 
-        const cv = document.createElement('canvas');
-        cv.width = 96;
-        cv.height = 88;
-        MF.FrogRenderer.renderPortrait(cv, u, displayTeam);
+        const img = document.createElement('img');
+        img.src = u.visual.sprite;
+        img.alt = u.name;
+        img.decoding = 'async';
+        if (displayTeam === 1) img.className = 'flip-x';
 
         btn.innerHTML = `
           <span class="u-key">${keyLabel}</span>
           <span class="u-cost">${u.cost}g</span>
         `;
-        btn.appendChild(cv);
+        btn.appendChild(img);
 
         const nameEl = document.createElement('span');
         nameEl.className = 'u-name';
