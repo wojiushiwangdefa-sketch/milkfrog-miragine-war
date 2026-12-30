@@ -307,6 +307,186 @@ html, body {
   box-shadow: 0 3px 0 #7a260c;
 }
 
+/* ================= ❓ 新手说明 & 🎛️ 训蛙道馆弹窗 ================= */
+.guide-card, .coach-card {
+  width: min(540px, 95vw);
+  text-align: left;
+}
+
+.guide-card h2, .coach-card h2 {
+  text-align: center;
+}
+
+.guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.guide-item {
+  background: #fffdf0;
+  border: 2.5px solid #d4943a;
+  border-radius: 14px;
+  padding: 9px 12px;
+}
+
+.guide-item strong {
+  display: block;
+  font-size: 14.5px;
+  color: #6b2f10;
+  margin-bottom: 3px;
+}
+
+.guide-item p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #774720;
+  font-weight: 700;
+}
+
+.coach-sub {
+  margin: -4px 0 12px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #844c1f;
+}
+
+.coach-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 12px;
+}
+
+.coach-row label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #693213;
+  margin-bottom: 3px;
+}
+
+.coach-row select,
+.coach-row input[type="text"] {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 2.5px solid var(--outline);
+  background: #fffef6;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--outline);
+  outline: none;
+}
+
+.coach-row.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.slider-group {
+  background: rgba(255, 224, 148, 0.45);
+  border: 2px dashed #d4943a;
+  border-radius: 14px;
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.slider-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #683314;
+}
+
+.slider-item input[type="range"] {
+  flex: 1;
+  max-width: 58%;
+  accent-color: #d95b1e;
+  cursor: pointer;
+}
+
+.coach-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.coach-actions .btn {
+  min-height: 56px;
+}
+
+.coach-sub-btns {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.roster-section {
+  border-top: 2px dashed #d4943a;
+  padding-top: 10px;
+}
+
+.roster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 7px;
+}
+
+.roster-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.roster-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #fffdf0;
+  border: 2px solid #c98632;
+  border-radius: 12px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.roster-item small {
+  display: block;
+  font-size: 11px;
+  color: #824d23;
+  font-weight: 700;
+}
+
+.roster-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.roster-empty {
+  text-align: center;
+  font-size: 12px;
+  color: #8d5c2f;
+  padding: 8px 0;
+}
+
 .lan-addr-box code {
   background: #ffe18f;
   padding: 2px 6px;

@@ -3,6 +3,7 @@
 
   const MF = (window.MilkFrog = window.MilkFrog || {});
   const STORAGE_KEY = 'milkfrog_ga_evolution_v2';
+  const ROSTER_KEY = 'milkfrog_saved_frogs_v1';
 
   const GENE_BOUNDS = {
     counterHeavyToSpear: [0.3, 8.0],
@@ -516,6 +517,158 @@
 
       this._save();
       return { promoted, gen: s.generation, summary };
+    },
+
+    /**
+     * Strategy-based Fixed-Budget Training (Fair 5-Gen Competition Mode!):
+     * Everyone starts from the same fair baseline and uses the exact same iteration budget,
+     * so players compete on TRAINING STRATEGY (direction, sparring partner, exploration boldness,
+     * and 3 coach sliders) instead of mindless grinding time!
+     */
+    runStrategyTraining(plan = {}) {
+      const rounds = Math.max(1, Math.min(10, Number(plan.rounds) || 5));
+      const styleKey = plan.style || 'balanced'; // balanced | shield | rush | counter | mage
+      const sparring = plan.sparring || 'all';   // all | shield | rush | counter
+      const boldness = plan.boldness || 'mid';   // safe | mid | wild
+      const frontPref = Number(plan.frontPref ?? 5);   // 1..10
+      const cannonPref = Number(plan.cannonPref ?? 5); // 1..10
+      const techPref = Number(plan.techPref ?? 5);     // 1..10
+
+      const sigmaMap = { safe: 0.16, mid: 0.30, wild: 0.48 };
+      const initSigma = sigmaMap[boldness] || 0.30;
+
+      // Build fair starting seed guided by coach's chosen style + sliders
+      let baseGenome = { ...MF.TRAINED_AI_GENOME };
+      if (styleKey === 'shield') baseGenome = { ...ARCHETYPE_EXAMINERS[0].genome };
+      else if (styleKey === 'rush') baseGenome = { ...ARCHETYPE_EXAMINERS[1].genome };
+      else if (styleKey === 'counter') baseGenome = { ...ARCHETYPE_EXAMINERS[2].genome };
+      else if (styleKey === 'mage') {
+        baseGenome = {
+          ...MF.TRAINED_AI_GENOME,
+          counterLightToMage: 6.4,
+          counterPikeToMage: 5.8,
+          counterLightToHammer: 4.8,
+          healerSynergyBoost: 4.2,
+        };
+      }
+
+      // Apply coach sliders gently into the starting blueprint
+      baseGenome.needFrontlineBoost = clampGene('needFrontlineBoost', 2.0 + frontPref * 0.62);
+      baseGenome.healerSynergyBoost = clampGene('healerSynergyBoost', 1.2 + frontPref * 0.52);
+      baseGenome.cannonLateBoost = clampGene('cannonLateBoost', 1.0 + cannonPref * 0.6);
+      baseGenome.upgradeAggression = clampGene('upgradeAggression', 0.2 + techPref * 0.075);
+
+      // Fresh fair population of 8 individuals
+      const pop = [];
+      for (let i = 0; i < this.POP_SIZE; i++) {
+        const g = i === 0 ? { ...baseGenome } : this.gaussianMutate(baseGenome, initSigma);
+        pop.push({
+          id: i + 1,
+          genome: g,
+          fitness: 50,
+          wins: 0,
+          losses: 0,
+          origin: i === 0 ? '教练蓝图' : '策略变体',
+          style: this.classifyStyle(g),
+        });
+      }
+
+      // Select sparring examiners according to coach strategy
+      let examiners = ARCHETYPE_EXAMINERS.map((e) => ({ name: e.name, genome: { ...e.genome } }));
+      if (sparring === 'shield') examiners = [examiners[0], examiners[0], examiners[2]];
+      else if (sparring === 'rush') examiners = [examiners[1], examiners[1], examiners[0]];
+      else if (sparring === 'counter') examiners = [examiners[2], examiners[2], examiners[1]];
+
+      this.state = {
+        generation: 0,
+        totalMatches: 0,
+        championWins: 0,
+        challengerTakeovers: 0,
+        mutationSigma: initSigma,
+        diversity: this.calcDiversity(pop),
+        population: pop,
+        champion: { ...pop[0].genome },
+        championFitness: 50,
+        championStyle: pop[0].style,
+        trainedBudget: rounds,
+        strategyTag: `${this.classifyStyle(baseGenome)}·${rounds}代定额`,
+        hof: examiners,
+        history: [],
+      };
+
+      const logs = [];
+      for (let r = 0; r < rounds; r++) {
+        const res = this.runGAGeneration();
+        logs.push(`第${r + 1}代：战力 ${res.bestFit} · ${res.style}`);
+      }
+
+      this._save();
+      return {
+        generation: this.state.generation,
+        bestFit: this.state.championFitness,
+        style: this.state.championStyle,
+        logs,
+        profile: this.getProfile(),
+      };
+    },
+
+    // ================= Saved Frog Roster (Multi-slot persistent archive) =================
+    getRoster() {
+      try {
+        const raw = localStorage.getItem(ROSTER_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch (_) {
+        return [];
+      }
+    },
+
+    saveToRoster(name) {
+      if (!this.state) this.init();
+      const list = this.getRoster();
+      const p = this.getProfile(name || `${this.state.championStyle}蛙`);
+      const entry = {
+        id: 'frog_' + Date.now(),
+        name: p.name,
+        gen: p.gen,
+        style: p.style,
+        fitness: p.fitness,
+        budget: this.state.trainedBudget || p.gen,
+        savedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        genome: { ...p.genome },
+      };
+      list.unshift(entry);
+      if (list.length > 12) list.pop();
+      try {
+        localStorage.setItem(ROSTER_KEY, JSON.stringify(list));
+      } catch (_) {}
+      return entry;
+    },
+
+    loadFromRoster(id) {
+      const list = this.getRoster();
+      const found = list.find((x) => x.id === id);
+      if (!found) return null;
+      if (!this.state) this.init();
+      this.state.champion = { ...found.genome };
+      this.state.championStyle = found.style;
+      this.state.championFitness = found.fitness;
+      this.state.generation = found.gen;
+      this.state.trainedBudget = found.budget || found.gen;
+      if (this.state.population && this.state.population[0]) {
+        this.state.population[0].genome = { ...found.genome };
+        this.state.population[0].style = found.style;
+      }
+      this._save();
+      return found;
+    },
+
+    deleteFromRoster(id) {
+      const list = this.getRoster().filter((x) => x.id !== id);
+      try {
+        localStorage.setItem(ROSTER_KEY, JSON.stringify(list));
+      } catch (_) {}
+      return list;
     },
 
     getProfile(coachName) {

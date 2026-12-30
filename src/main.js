@@ -199,7 +199,7 @@
       $('btnCopyDna').addEventListener('click', () => this.handleCopyDna());
       $('btnGoTrainFromDuel').addEventListener('click', () => {
         this.closeLanModal();
-        this.startEvoMatch();
+        this.openCoachModal();
       });
       $('btnAsyncDuel').addEventListener('click', () => this.handleAsyncDuel());
       document.querySelectorAll('.evo-btn[data-duel-speed]').forEach((btn) => {
@@ -222,10 +222,53 @@
       });
 
       $('btnToggleSoundHome').addEventListener('click', () => this.toggleSound());
+      if ($('btnHowTrain')) {
+        $('btnHowTrain').addEventListener('click', () => {
+          MF.Sound.select();
+          $('howTrainModal').classList.remove('hidden');
+        });
+      }
+      if ($('btnCloseHowTrain')) {
+        $('btnCloseHowTrain').addEventListener('click', () => $('howTrainModal').classList.add('hidden'));
+      }
+      if ($('btnGuideStartTrain')) {
+        $('btnGuideStartTrain').addEventListener('click', () => {
+          $('howTrainModal').classList.add('hidden');
+          this.openCoachModal();
+        });
+      }
       if ($('btnEvoLab')) {
         $('btnEvoLab').addEventListener('click', () => {
           MF.Sound.select();
+          this.openCoachModal();
+        });
+      }
+      if ($('btnCloseCoach')) {
+        $('btnCloseCoach').addEventListener('click', () => $('coachModal').classList.add('hidden'));
+      }
+      ['Front', 'Cannon', 'Tech'].forEach((k) => {
+        const sl = $(`sl${k}`);
+        if (sl) sl.addEventListener('input', () => { $(`val${k}`).textContent = sl.value; });
+      });
+      if ($('btnRunPlanBattle')) {
+        $('btnRunPlanBattle').addEventListener('click', () => this.executeStrategyPlan('watch'));
+      }
+      if ($('btnRunPlanDuel')) {
+        $('btnRunPlanDuel').addEventListener('click', () => this.executeStrategyPlan('duel'));
+      }
+      if ($('btnOpenLiveWatch')) {
+        $('btnOpenLiveWatch').addEventListener('click', () => {
+          $('coachModal').classList.add('hidden');
           this.startEvoMatch();
+        });
+      }
+      if ($('btnSaveCurrentFrog')) {
+        $('btnSaveCurrentFrog').addEventListener('click', () => {
+          const customName = ($('planFrogName') && $('planFrogName').value.trim()) || '';
+          const saved = MF.AIEvolver.saveToRoster(customName);
+          MF.Sound.upgrade();
+          this.renderRoster();
+          this.toast(`💾 已存入蛙舍：「${saved.name}」（战力 ${saved.fitness.toFixed(1)}）`);
         });
       }
       document.querySelectorAll('.evo-btn[data-speed]').forEach((btn) => {
@@ -234,7 +277,7 @@
           document.querySelectorAll('.evo-btn[data-speed]').forEach((b) =>
             b.classList.toggle('active', b === btn)
           );
-          this.toast(`进化观战倍速：${this.evoSpeed}x`);
+          this.toast(`观战倍速：${this.evoSpeed}x`);
         });
       });
       if ($('btnEvoFast')) {
@@ -242,8 +285,8 @@
           if (!MF.AIEvolver) return;
           MF.Sound.upgrade();
           const res = MF.AIEvolver.runGAGeneration();
-          this.syncEvoPanel(res.summary);
-          this.toast(`🧬 ${res.summary}`);
+          this.syncEvoPanel(`特训完成！第 ${res.generation} 代 · 战力 ${res.bestFit} · ${res.style}`);
+          this.toast(`⚡ 特训完成！第 ${res.generation} 代（战力 ${res.bestFit}）`);
           this.startEvoMatch();
         });
       }
@@ -252,16 +295,13 @@
           MF.Sound.select();
           if (this.evoRestartTimer) clearTimeout(this.evoRestartTimer);
           this.startBattle({ mode: 'skirmish', difficulty: 'hard' });
-          this.toast(`⚔️ 正在挑战 GA Gen ${MF.AIEvolver.state.generation} [${MF.AIEvolver.state.championStyle}] 冠军！`);
+          this.toast(`⚔️ 正在挑战你的第 ${MF.AIEvolver.state.generation} 代 [${MF.AIEvolver.state.championStyle}] 冠军蛙！`);
         });
       }
       if ($('btnEvoReset')) {
         $('btnEvoReset').addEventListener('click', () => {
-          MF.AIEvolver.resetToRookie();
           MF.Sound.select();
-          this.syncEvoPanel('已随机重置 8 个体 GA 初始种群，观察多流派自然演化！');
-          this.toast('已重置 8 个体 GA 随机种群');
-          this.startEvoMatch();
+          this.openCoachModal();
         });
       }
       $('btnSound').addEventListener('click', () => this.toggleSound());
@@ -581,6 +621,84 @@
       });
     },
 
+    openCoachModal() {
+      $('coachModal').classList.remove('hidden');
+      this.renderRoster();
+    },
+
+    renderRoster() {
+      const box = $('rosterList');
+      if (!box) return;
+      const list = MF.AIEvolver.getRoster();
+      if (!list.length) {
+        box.innerHTML = '<div class="roster-empty">还没有存档的奶蛙，定好策略特训完会自动存入这里！</div>';
+        return;
+      }
+      box.innerHTML = '';
+      list.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'roster-item';
+        row.innerHTML = `
+          <div>
+            <span>${item.name}（${item.style}）</span>
+            <small>${item.budget || item.gen}代定额 · 战力 ${Number(item.fitness || 50).toFixed(1)} · ${item.savedAt || ''}</small>
+          </div>
+          <div class="roster-btns">
+            <button class="btn-mini btn-evo-entry" data-act="use">出战</button>
+            <button class="btn-mini" data-act="del">删</button>
+          </div>
+        `;
+        row.querySelector('[data-act="use"]').addEventListener('click', () => {
+          MF.AIEvolver.loadFromRoster(item.id);
+          MF.Sound.select();
+          if ($('coachNameInput')) $('coachNameInput').value = item.name;
+          this.toast(`🐸 已切换出战：「${item.name}」`);
+        });
+        row.querySelector('[data-act="del"]').addEventListener('click', () => {
+          MF.AIEvolver.deleteFromRoster(item.id);
+          this.renderRoster();
+        });
+        box.appendChild(row);
+      });
+    },
+
+    executeStrategyPlan(nextAction) {
+      const plan = {
+        style: $('planStyle').value,
+        sparring: $('planSparring').value,
+        boldness: $('planBoldness').value,
+        rounds: Number($('planRounds').value) || 5,
+        frontPref: Number($('slFront').value) || 5,
+        cannonPref: Number($('slCannon').value) || 5,
+        techPref: Number($('slTech').value) || 5,
+      };
+      const res = MF.AIEvolver.runStrategyTraining(plan);
+      const frogName = ($('planFrogName').value.trim()) || `${res.style.replace(/[^一-龥]/g, '')}${plan.rounds}代蛙`;
+      MF.AIEvolver.saveToRoster(frogName);
+      if ($('coachNameInput')) $('coachNameInput').value = frogName;
+      MF.Sound.upgrade();
+      $('coachModal').classList.add('hidden');
+
+      if (nextAction === 'duel') {
+        this.openLanModal();
+        this.setLanMode('ai_duel');
+        this.toast(`🔥 「${frogName}」${plan.rounds}代特训完成（战力 ${res.bestFit}）！可立刻开房斗蛐蛐！`);
+      } else {
+        // Automatically launch an inspection duel: Your newly trained frog vs All-Rounder Master!
+        const myProfile = MF.AIEvolver.getProfile(frogName);
+        const examiner = MF.AIEvolver.state.hof[0];
+        const enemyProfile = {
+          name: examiner ? examiner.name : '道馆守门员',
+          gen: plan.rounds,
+          style: MF.AIEvolver.classifyStyle(examiner.genome),
+          fitness: 60,
+          genome: examiner.genome,
+        };
+        this.startDuelBattle({ mode: 'async_duel', profiles: [myProfile, enemyProfile] });
+        this.toast(`🔥 「${frogName}」${plan.rounds}代特训完毕（战力 ${res.bestFit}），自动开战检验成果！`);
+      }
+    },
+
     startEvoMatch() {
       if (this.evoRestartTimer) {
         clearTimeout(this.evoRestartTimer);
@@ -601,11 +719,14 @@
     syncEvoPanel(logText) {
       const s = MF.AIEvolver && MF.AIEvolver.state;
       if (!s) return;
-      $('evoGen').textContent = `Gen ${s.generation}`;
+      $('evoGen').textContent = `第 ${s.generation} 代`;
       if ($('evoStyle')) $('evoStyle').textContent = s.championStyle || MF.AIEvolver.classifyStyle(s.champion);
       $('evoRating').textContent = Number(s.championFitness || 50).toFixed(1);
       if ($('evoDiv')) $('evoDiv').textContent = `${s.diversity ?? 50}%`;
-      if ($('evoSigma')) $('evoSigma').textContent = Number(s.mutationSigma || 0.3).toFixed(2);
+      if ($('evoSigma')) {
+        const sig = Number(s.mutationSigma || 0.3);
+        $('evoSigma').textContent = sig >= 0.38 ? '大胆' : sig <= 0.2 ? '稳健' : '均衡';
+      }
       $('evoTotal').textContent = s.totalMatches;
       if (logText) $('evoLog').textContent = logText;
 

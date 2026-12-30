@@ -42,11 +42,12 @@
             <select id="diffSelect">
               <option value="easy">简单</option>
               <option value="normal" selected>普通</option>
-              <option value="hard">困难（训练AI）</option>
+              <option value="hard">困难（我的AI）</option>
               <option value="master">大师（地狱级）</option>
             </select>
           </label>
-          <button class="btn-mini btn-evo-entry" id="btnEvoLab">🧬 AI进化实验室</button>
+          <button class="btn-mini btn-evo-entry" id="btnEvoLab">🎛️ 训蛙道馆</button>
+          <button class="btn-mini" id="btnHowTrain">❓ 怎么训蛙</button>
           <button class="btn-mini" id="btnToggleSoundHome">音效：开</button>
         </div>
       </div>
@@ -58,6 +59,124 @@
         <button class="modal-close" id="btnCloseStages">×</button>
         <h2>选择闯关关卡</h2>
         <div class="stage-list" id="stageList"></div>
+      </div>
+    </div>
+
+    <!-- ❓ 怎么训蛙新手说明弹窗 -->
+    <div id="howTrainModal" class="modal hidden">
+      <div class="modal-card guide-card">
+        <button class="modal-close" id="btnCloseHowTrain">×</button>
+        <h2>❓ 30 秒看懂「赛博斗蛐蛐」</h2>
+        <div class="guide-steps">
+          <div class="guide-item">
+            <strong>1. 我训练的是什么？</strong>
+            <p>所有奶蛙兵种属性完全公平！你训练的是<b>「总司令的打法大脑」</b>（什么时候补盾、什么时候切刺客/长矛、什么时候憋钱强化和大笑）。</p>
+          </div>
+          <div class="guide-item">
+            <strong>2. 怎么比拼策略（不拼肝时长）？</strong>
+            <p>打开<b>「🎛️ 训蛙道馆」</b>，选好你的<b>初始流派 + 陪练靶子 + 创新胆量 + 3个战术滑块</b>，系统会按公平定额（默认 <b>5 代</b>）自动迭代出你的专属冠军蛙，直接开打！</p>
+          </div>
+          <div class="guide-item">
+            <strong>3. 训练的数据存在哪？</strong>
+            <p>自动保存在当前浏览器里，也可以点<b>「💾 存入我的蛙舍」</b>保存多只不同打法的蛙，或复制 <code>MF1:...</code> 基因码发微信永久备份。</p>
+          </div>
+          <div class="guide-item">
+            <strong>4. 怎么和同学斗蛐蛐？</strong>
+            <p>点首页<b>「联机 / 赛博斗蛐蛐」→「🪲 赛博斗蛐蛐」</b>：既可以输 4 位房号同步直播互殴，也可以互发 <code>MF1:...</code> 基因码免服务器随时单挑！</p>
+          </div>
+        </div>
+        <button class="btn btn-gold modal-cta" id="btnGuideStartTrain">马上进道馆定策略！</button>
+      </div>
+    </div>
+
+    <!-- 🎛️ 训蛙道馆（教练策略微调 + 定额自动特训 + 我的蛙舍存档） -->
+    <div id="coachModal" class="modal hidden">
+      <div class="modal-card coach-card">
+        <button class="modal-close" id="btnCloseCoach">×</button>
+        <h2>🎛️ 训蛙道馆 · 策略特训</h2>
+        <p class="coach-sub">不拼挂机时长！制定你的训练策略，定额迭代后立刻实战检验</p>
+
+        <div class="coach-form">
+          <div class="coach-row">
+            <label>训练流派方向</label>
+            <select id="planStyle">
+              <option value="balanced">⚖️ 全能均衡（稳扎稳打）</option>
+              <option value="shield">🛡️ 盾奶炮台（前排+奶妈+巨炮）</option>
+              <option value="rush">⚡ 冲锋刺客（高速切后排）</option>
+              <option value="counter">🔱 长矛防反（专克盾与冲锋）</option>
+              <option value="mage">🔮 法师控场（群伤减速清场）</option>
+            </select>
+          </div>
+
+          <div class="coach-row">
+            <label>陪练靶子（针对谁练）</label>
+            <select id="planSparring">
+              <option value="all">🎯 全流派考官（综合最强）</option>
+              <option value="shield">🛡️ 专练破「盾奶巨炮流」</option>
+              <option value="rush">⚡ 专练防「冲锋刺客快攻」</option>
+              <option value="counter">🔱 专练破「长矛防反流」</option>
+            </select>
+          </div>
+
+          <div class="coach-row two-col">
+            <div>
+              <label>创新胆量</label>
+              <select id="planBoldness">
+                <option value="safe">🐢 稳健微调</option>
+                <option value="mid" selected>⚖️ 平衡探索</option>
+                <option value="wild">🔥 大胆突变</option>
+              </select>
+            </div>
+            <div>
+              <label>公平训练代数</label>
+              <select id="planRounds">
+                <option value="3">3 代（快速赛）</option>
+                <option value="5" selected>5 代（标准公平赛）</option>
+                <option value="8">8 代（深度特训）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-item">
+              <span>前排稳健度 <b id="valFront">5</b></span>
+              <input id="slFront" type="range" min="1" max="10" value="5">
+            </div>
+            <div class="slider-item">
+              <span>巨炮/后排爆发 <b id="valCannon">5</b></span>
+              <input id="slCannon" type="range" min="1" max="10" value="5">
+            </div>
+            <div class="slider-item">
+              <span>憋钱强化欲望 <b id="valTech">5</b></span>
+              <input id="slTech" type="range" min="1" max="10" value="5">
+            </div>
+          </div>
+
+          <div class="coach-row">
+            <label>给这只蛙起个名字（自动存入蛙舍）</label>
+            <input id="planFrogName" type="text" maxlength="10" placeholder="例如：反快攻盾奶1号">
+          </div>
+        </div>
+
+        <div class="coach-actions">
+          <button class="btn btn-gold" id="btnRunPlanBattle">
+            <span class="btn-main">🔥 开始定额特训 → 立刻开战检验</span>
+            <small>自动按你的策略迭代完毕，马上看它实战打一局！</small>
+          </button>
+          <div class="coach-sub-btns">
+            <button class="btn-mini btn-evo-entry" id="btnRunPlanDuel">🔥 特训完直接去斗蛐蛐</button>
+            <button class="btn-mini" id="btnOpenLiveWatch">👀 看实时进化观战</button>
+          </div>
+        </div>
+
+        <!-- 我的蛙舍（多槽位存档） -->
+        <div class="roster-section">
+          <div class="roster-head">
+            <strong>💾 我的蛙舍存档（点即可切换出战）</strong>
+            <button class="btn-mini" id="btnSaveCurrentFrog">+ 存当前蛙</button>
+          </div>
+          <div class="roster-list" id="rosterList"></div>
+        </div>
       </div>
     </div>
 
@@ -235,25 +354,25 @@
         <div class="evo-bar hidden" id="evoBar">
           <div class="evo-top">
             <div class="evo-metrics">
-              <span class="evo-pill gen">🧬 GA <b id="evoGen">Gen 1</b></span>
-              <span class="evo-pill">流派 <b id="evoStyle">🛡️盾奶炮台</b></span>
-              <span class="evo-pill iq">适应度 <b id="evoRating">50.0</b></span>
-              <span class="evo-pill">多样性 <b id="evoDiv">50%</b></span>
-              <span class="evo-pill">变异σ <b id="evoSigma">0.32</b></span>
-              <span class="evo-pill">对局 <b id="evoTotal">0</b></span>
+              <span class="evo-pill gen">🐸 <b id="evoGen">第 1 代</b></span>
+              <span class="evo-pill">风格 <b id="evoStyle">🛡️盾奶炮台</b></span>
+              <span class="evo-pill iq">战力分 <b id="evoRating">50.0</b></span>
+              <span class="evo-pill">丰富度 <b id="evoDiv">50%</b></span>
+              <span class="evo-pill">创新胆量 <b id="evoSigma">中</b></span>
+              <span class="evo-pill">已打 <b id="evoTotal">0</b> 局</span>
             </div>
             <div class="evo-controls">
               <button class="evo-btn active" data-speed="1">1x</button>
               <button class="evo-btn" data-speed="4">4x</button>
               <button class="evo-btn" data-speed="12">12x</button>
-              <button class="evo-btn fast" id="btnEvoFast">⚡ 进化一整代GA</button>
-              <button class="evo-btn fight" id="btnEvoFight">⚔️ 挑战冠军</button>
-              <button class="evo-btn reset" id="btnEvoReset" title="随机重置8个体初始种群">重置种群</button>
+              <button class="evo-btn fast" id="btnEvoFast">⚡ 再特训1代</button>
+              <button class="evo-btn fight" id="btnEvoFight">⚔️ 挑战它</button>
+              <button class="evo-btn reset" id="btnEvoReset">🎛️ 调策略</button>
             </div>
           </div>
           <div class="evo-bottom">
             <div class="evo-dna" id="evoDnaBars"></div>
-            <div class="evo-log" id="evoLog">GA 种群已就绪，正在观战冠军 vs 杂交/变异后代...</div>
+            <div class="evo-log" id="evoLog">正在观战当前冠军 vs 新打法挑战者...</div>
           </div>
         </div>
       </footer>
