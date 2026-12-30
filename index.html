@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>奶蛙米拉奇战记</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 首页菜单 -->
+    <section id="homeScreen" class="screen">
+      <div class="hero-card">
+        <div class="badge">V1.0 原型版</div>
+        <h1 class="game-title">奶蛙米拉奇战记</h1>
+        <p class="subtitle">换皮兵种克制 · 倒计时出兵对推 · 边玩边改</p>
+
+        <div class="preview-row" id="heroPreview"></div>
+
+        <div class="mode-grid">
+          <button class="btn btn-gold" id="btnCampaign">
+            <span class="btn-main">单人闯关</span>
+            <small>5关递进 · 逐步解锁敌军</small>
+          </button>
+          <button class="btn btn-blue" id="btnSkirmish">
+            <span class="btn-main">人机自由战</span>
+            <small>全兵种解锁 · 可调AI难度</small>
+          </button>
+          <button class="btn btn-orange" id="btnLocal2P">
+            <span class="btn-main">本地双人同屏</span>
+            <small>左右分控 · 键盘/鼠标均可</small>
+          </button>
+          <button class="btn btn-purple" id="btnLan">
+            <span class="btn-main">局域网联机</span>
+            <small>同 Wi-Fi 建房 · 1v1 同步对战</small>
+          </button>
+        </div>
+
+        <div class="home-footer">
+          <label class="diff-pick">
+            自由战AI难度：
+            <select id="diffSelect">
+              <option value="easy">简单</option>
+              <option value="normal" selected>普通</option>
+              <option value="hard">困难</option>
+            </select>
+          </label>
+          <button class="btn-mini" id="btnToggleSoundHome">音效：开</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 关卡选择弹窗 -->
+    <div id="stageModal" class="modal hidden">
+      <div class="modal-card">
+        <button class="modal-close" id="btnCloseStages">×</button>
+        <h2>选择闯关关卡</h2>
+        <div class="stage-list" id="stageList"></div>
+      </div>
+    </div>
+
+    <!-- 局域网联机大厅弹窗 -->
+    <div id="lanModal" class="modal hidden">
+      <div class="modal-card lan-card">
+        <button class="modal-close" id="btnCloseLan">×</button>
+        <h2>局域网联机对战</h2>
+        <div class="lan-addr-box" id="lanAddrBox">
+          正在检测局域网联机服务...
+        </div>
+
+        <div id="lanIdleView">
+          <button class="btn btn-gold modal-cta" id="btnLanCreate">
+            <span class="btn-main">创建房间（蓝方房主）</span>
+            <small>生成 4 位房号，发给同 Wi-Fi 同学加入</small>
+          </button>
+
+          <div class="lan-divider"><span>或者加入同学的房间</span></div>
+
+          <div class="lan-join-row">
+            <input id="lanCodeInput" type="text" inputmode="numeric" maxlength="4" placeholder="输入 4 位房号" autocomplete="off">
+            <button class="btn btn-blue" id="btnLanJoin">加入对战</button>
+          </div>
+        </div>
+
+        <div id="lanWaitingView" class="hidden">
+          <p class="modal-text">房间已创建！把下面的房号发给同学：</p>
+          <div class="room-code-big" id="lanRoomCode">----</div>
+          <p class="lan-wait-tip">等待红方同学加入中...（加入后自动开战）</p>
+          <button class="btn btn-ghost modal-cta" id="btnLanCancel">取消房间</button>
+        </div>
+
+        <p class="lan-error hidden" id="lanError"></p>
+      </div>
+    </div>
+
+    <!-- 战斗界面 -->
+    <section id="battleScreen" class="screen hidden">
+      <canvas id="battleCanvas"></canvas>
+
+      <!-- 顶部状态栏 -->
+      <header class="top-hud">
+        <div class="castle-hud left-hud">
+          <div class="hud-title">
+            <span class="team-dot blue"></span>
+            <strong>蓝方奶蛙</strong>
+            <span class="hp-num" id="hpText0">1200 / 1200</span>
+          </div>
+          <div class="hp-bar"><i id="hpBar0"></i></div>
+          <div class="res-row">
+            <span class="pill gold">金币 <b id="goldText0">60</b></span>
+            <span class="pill income">+<b id="incText0">6</b>/秒</span>
+          </div>
+        </div>
+
+        <div class="wave-hud">
+          <div class="wave-badge" id="waveLabel">第 1 波</div>
+          <div class="timer-ring">
+            <span id="waveTimer">4.0</span>s
+          </div>
+          <div class="mode-tag" id="modeTag">自由战</div>
+        </div>
+
+        <div class="castle-hud right-hud">
+          <div class="hud-title right">
+            <span class="hp-num" id="hpText1">1200 / 1200</span>
+            <strong>红方奶蛙</strong>
+            <span class="team-dot red"></span>
+          </div>
+          <div class="hp-bar red"><i id="hpBar1"></i></div>
+          <div class="res-row right">
+            <span class="pill income">+<b id="incText1">6</b>/秒</span>
+            <span class="pill gold">金币 <b id="goldText1">60</b></span>
+          </div>
+        </div>
+      </header>
+
+      <!-- 战线小地图 -->
+      <div class="minimap-wrap" title="点击或拖动查看全场战线，按 F 键自动追前线">
+        <canvas id="minimapCanvas"></canvas>
+        <button class="cam-follow-btn" id="btnFollowCam" title="自动追踪前线 (F)">追前线</button>
+      </div>
+
+      <!-- 右上角工具栏 -->
+      <div class="battle-tools">
+        <button class="tool-btn" id="btnPause" title="暂停 (Space)">暂停</button>
+        <button class="tool-btn" id="btnBgm" title="背景音乐">🎵</button>
+        <button class="tool-btn" id="btnSound" title="游戏音效">🔊</button>
+        <button class="tool-btn" id="btnHome" title="返回菜单">菜单</button>
+      </div>
+
+      <!-- 底部出兵与技能栏 -->
+      <footer class="bottom-hud" id="bottomHud">
+        <!-- P1 控制区 -->
+        <div class="player-bar p1-bar">
+          <div class="unit-grid" id="unitGrid0"></div>
+          <div class="action-col">
+            <button class="act-btn hold-btn" id="btnHold0" title="双击兵种卡或按 S 切换停兵憋钱">
+              <strong id="holdTitle0">停兵憋钱</strong>
+              <small>(S / 双击)</small>
+            </button>
+            <button class="act-btn up-btn" id="btnUp0">
+              <strong id="upTitle0">全军强化 Lv0</strong>
+              <small id="upCost0">45g (Q)</small>
+            </button>
+            <button class="act-btn laugh-btn" id="btnLaugh0">
+              <strong>大笑震场</strong>
+              <small id="laughPct0">35% (E)</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- P2 控制区（仅本地双人模式显示） -->
+        <div class="player-bar p2-bar hidden" id="p2Bar">
+          <div class="unit-grid" id="unitGrid1"></div>
+          <div class="action-col">
+            <button class="act-btn hold-btn" id="btnHold1" title="双击兵种卡或按 ; 切换停兵憋钱">
+              <strong id="holdTitle1">停兵憋钱</strong>
+              <small>(; / 双击)</small>
+            </button>
+            <button class="act-btn up-btn" id="btnUp1">
+              <strong id="upTitle1">全军强化 Lv0</strong>
+              <small id="upCost1">45g (P)</small>
+            </button>
+            <button class="act-btn laugh-btn" id="btnLaugh1">
+              <strong>大笑震场</strong>
+              <small id="laughPct1">35% (Enter)</small>
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <div id="keyHint" class="key-hint">
+        1-6 选兵 · 双击兵种卡或按 S 停兵憋钱 · Q 全军强化 · E 大笑震场
+      </div>
+
+      <!-- 暂停/结算弹窗 -->
+      <div id="endModal" class="modal hidden">
+        <div class="modal-card">
+          <h2 id="endTitle">胜利！</h2>
+          <p id="endDesc" class="modal-text"></p>
+          <div class="stats-grid" id="endStats"></div>
+          <div class="end-btns">
+            <button class="btn btn-gold" id="btnReplay">再来一局</button>
+            <button class="btn btn-blue" id="btnNextStage" hidden>下一关</button>
+            <button class="btn btn-ghost" id="btnBackHome">返回菜单</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast" class="toast"></div>
+    </section>
+  </div>
+
+  <!-- 经典脚本按依赖顺序加载：支持直接双击 index.html 打开运行 -->
+  <script src="src/config/units.js"></script>
+  <script src="src/core/rng.js"></script>
+  <script src="src/core/stages.js"></script>
+  <script src="src/core/battleCore.js"></script>
+  <script src="src/core/ai.js"></script>
+  <script src="src/render/frogRenderer.js"></script>
+  <script src="src/render/battleView.js"></script>
+  <script src="src/render/sound.js"></script>
+  <script src="src/net/lanClient.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

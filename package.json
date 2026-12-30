@@ -1,0 +1,13 @@
+{
+  "name": "milkfrog-miragine-war",
+  "version": "1.0.0",
+  "description": "奶蛙米拉奇战记 - 10大奶蛙兵种对推策略与公网实时联机游戏",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "private": true
+}
