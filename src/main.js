@@ -219,9 +219,9 @@
         $('btnEvoFast').addEventListener('click', () => {
           if (!MF.AIEvolver) return;
           MF.Sound.upgrade();
-          const res = MF.AIEvolver.runFastBatch(5);
-          this.syncEvoPanel(`⚡ 极速特训 +5 局完成！突破 ${res.promotions} 次 → Gen ${res.generation}`);
-          this.toast(`⚡ 已连打 5 局进化！当前 Gen ${res.generation}`);
+          const res = MF.AIEvolver.runGAGeneration();
+          this.syncEvoPanel(res.summary);
+          this.toast(`🧬 ${res.summary}`);
           this.startEvoMatch();
         });
       }
@@ -230,15 +230,15 @@
           MF.Sound.select();
           if (this.evoRestartTimer) clearTimeout(this.evoRestartTimer);
           this.startBattle({ mode: 'skirmish', difficulty: 'hard' });
-          this.toast(`⚔️ 正在挑战你训练出的 Gen ${MF.AIEvolver.state.generation} 冠军 AI！`);
+          this.toast(`⚔️ 正在挑战 GA Gen ${MF.AIEvolver.state.generation} [${MF.AIEvolver.state.championStyle}] 冠军！`);
         });
       }
       if ($('btnEvoReset')) {
         $('btnEvoReset').addEventListener('click', () => {
           MF.AIEvolver.resetToRookie();
           MF.Sound.select();
-          this.syncEvoPanel('已重置为第 1 代萌新 AI，观察它从零变强！');
-          this.toast('已重置为第 1 代萌新 AI');
+          this.syncEvoPanel('已随机重置 8 个体 GA 初始种群，观察多流派自然演化！');
+          this.toast('已重置 8 个体 GA 随机种群');
           this.startEvoMatch();
         });
       }
@@ -490,29 +490,33 @@
       }
       const evo = MF.AIEvolver;
       if (!evo.state) evo.init();
-      const strength = Math.max(0.18, 0.42 - evo.state.generation * 0.01);
-      this.evoChallengerGenome = evo.mutate(evo.state.champion, strength);
+      this.evoChallengerGenome = evo.breedLiveChallenger();
       this.evoAi0 = new MF.BattleAI(0, evo.state.champion);
-      this.evoAi1 = new MF.BattleAI(1, this.evoChallengerGenome);
+      this.evoAi1 = new MF.BattleAI(1, this.evoChallengerGenome.genome);
       this.startBattle({ mode: 'evo' });
-      this.syncEvoPanel(evo.state.history[0] ? evo.state.history[0].note : '开始自我对弈进化...');
+      const ch = this.evoChallengerGenome;
+      this.syncEvoPanel(
+        `蓝[${evo.state.championStyle}] vs 红[${ch.style} · ${ch.origin}]（胜者需通过名人堂多流派复核）`
+      );
     },
 
     syncEvoPanel(logText) {
       const s = MF.AIEvolver && MF.AIEvolver.state;
       if (!s) return;
       $('evoGen').textContent = `Gen ${s.generation}`;
+      if ($('evoStyle')) $('evoStyle').textContent = s.championStyle || MF.AIEvolver.classifyStyle(s.champion);
+      $('evoRating').textContent = Number(s.championFitness || 50).toFixed(1);
+      if ($('evoDiv')) $('evoDiv').textContent = `${s.diversity ?? 50}%`;
+      if ($('evoSigma')) $('evoSigma').textContent = Number(s.mutationSigma || 0.3).toFixed(2);
       $('evoTotal').textContent = s.totalMatches;
-      $('evoStreak').textContent = s.championWins;
-      $('evoRating').textContent = MF.AIEvolver.calcRating(s.champion);
       if (logText) $('evoLog').textContent = logText;
 
       const g = s.champion;
       const items = [
-        ['前排', g.needFrontlineBoost / 7],
-        ['奶妈', g.healerSynergyBoost / 6],
-        ['巨炮', g.cannonLateBoost / 6],
-        ['反骑', g.counterCavalryToSpear / 6],
+        ['前排', g.needFrontlineBoost / 8.5],
+        ['奶妈', g.healerSynergyBoost / 7.5],
+        ['巨炮', g.cannonLateBoost / 7.5],
+        ['反骑', g.counterCavalryToSpear / 8.0],
         ['强化', g.upgradeAggression],
       ];
       $('evoDnaBars').innerHTML = items

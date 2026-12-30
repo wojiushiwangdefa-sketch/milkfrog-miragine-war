@@ -2,75 +2,158 @@
   'use strict';
 
   const MF = (window.MilkFrog = window.MilkFrog || {});
-  const STORAGE_KEY = 'milkfrog_ai_evolution_v1';
+  const STORAGE_KEY = 'milkfrog_ga_evolution_v2';
 
-  /**
-   * Gen 1 starts as a naive rookie genome so the user can visibly watch it
-   * evolve generation by generation into a tactical mastermind!
-   */
-  const ROOKIE_GENOME = {
-    counterHeavyToSpear: 1.0,
-    counterCavalryToSpear: 1.0,
-    counterRangedToShield: 1.0,
-    counterRangedToCavalry: 1.0,
-    counterRangedToAssassin: 1.0,
-    counterLightToMage: 1.0,
-    counterLightToHammer: 1.0,
-    counterPikeToArcher: 1.0,
-    counterPikeToMage: 1.0,
-    needFrontlineBoost: 1.0,
-    healerSynergyBoost: 0.8,
-    cannonLateBoost: 0.8,
-    upgradeAggression: 0.25,
-    holdForUpgradeThreshold: 0.85,
-    laughThreatCount: 6,
-    laughFrontlinePush: 0.55,
+  const GENE_BOUNDS = {
+    counterHeavyToSpear: [0.3, 8.0],
+    counterCavalryToSpear: [0.3, 8.0],
+    counterRangedToShield: [0.3, 8.0],
+    counterRangedToCavalry: [0.3, 8.0],
+    counterRangedToAssassin: [0.3, 8.0],
+    counterLightToMage: [0.3, 8.0],
+    counterLightToHammer: [0.3, 8.0],
+    counterPikeToArcher: [0.3, 8.0],
+    counterPikeToMage: [0.3, 8.0],
+    needFrontlineBoost: [0.4, 8.5],
+    healerSynergyBoost: [0.2, 7.5],
+    cannonLateBoost: [0.2, 7.5],
+    upgradeAggression: [0.15, 1.0],
+    holdForUpgradeThreshold: [0.55, 0.95],
+    laughThreatCount: [2, 8],
+    laughFrontlinePush: [0.35, 0.65],
   };
 
-  const KEYS = Object.keys(ROOKIE_GENOME);
+  const KEYS = Object.keys(GENE_BOUNDS);
 
+  // Diverse archetype examiners in the Hall of Fame League (prevents rock-paper-scissors cycling)
+  const ARCHETYPE_EXAMINERS = [
+    {
+      name: '🛡️盾奶炮台考官',
+      genome: {
+        counterHeavyToSpear: 2.6, counterCavalryToSpear: 3.0, counterRangedToShield: 5.5,
+        counterRangedToCavalry: 1.5, counterRangedToAssassin: 1.2, counterLightToMage: 3.0,
+        counterLightToHammer: 2.8, counterPikeToArcher: 3.2, counterPikeToMage: 2.6,
+        needFrontlineBoost: 6.8, healerSynergyBoost: 6.2, cannonLateBoost: 6.0,
+        upgradeAggression: 0.65, holdForUpgradeThreshold: 0.85, laughThreatCount: 4, laughFrontlinePush: 0.45,
+      },
+    },
+    {
+      name: '⚡冲锋刺客考官',
+      genome: {
+        counterHeavyToSpear: 2.8, counterCavalryToSpear: 2.5, counterRangedToShield: 1.5,
+        counterRangedToCavalry: 6.5, counterRangedToAssassin: 6.2, counterLightToMage: 2.4,
+        counterLightToHammer: 3.2, counterPikeToArcher: 4.5, counterPikeToMage: 2.2,
+        needFrontlineBoost: 3.8, healerSynergyBoost: 1.2, cannonLateBoost: 1.5,
+        upgradeAggression: 0.45, holdForUpgradeThreshold: 0.9, laughThreatCount: 5, laughFrontlinePush: 0.5,
+      },
+    },
+    {
+      name: '🔱长矛防反考官',
+      genome: {
+        counterHeavyToSpear: 6.5, counterCavalryToSpear: 6.8, counterRangedToShield: 3.2,
+        counterRangedToCavalry: 2.2, counterRangedToAssassin: 2.0, counterLightToMage: 4.8,
+        counterLightToHammer: 4.5, counterPikeToArcher: 5.2, counterPikeToMage: 3.8,
+        needFrontlineBoost: 5.2, healerSynergyBoost: 3.2, cannonLateBoost: 2.8,
+        upgradeAggression: 0.72, holdForUpgradeThreshold: 0.82, laughThreatCount: 4, laughFrontlinePush: 0.46,
+      },
+    },
+  ];
+
+  function clampGene(key, val) {
+    const [lo, hi] = GENE_BOUNDS[key];
+    const v = Math.max(lo, Math.min(hi, val));
+    return key === 'laughThreatCount' ? Math.round(v) : Number(v.toFixed(2));
+  }
+
+  // Box-Muller Gaussian N(0, 1)
+  function randn() {
+    let u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+  }
+
+  function randomGenome() {
+    const g = {};
+    for (const k of KEYS) {
+      const [lo, hi] = GENE_BOUNDS[k];
+      g[k] = clampGene(k, lo + Math.random() * (hi - lo));
+    }
+    return g;
+  }
+
+  /**
+   * True Population-based Genetic Algorithm (GA) + Hall-of-Fame Co-Evolution:
+   * - Population of 8 real-encoded 16-gene chromosomes
+   * - Tournament selection + Elitism (top 2 preserved)
+   * - BLX-alpha / uniform Crossover between different fighting styles
+   * - Simulated-Annealing Gaussian Mutation + Random Immigrant diversity injection
+   * - Multi-archetype Hall of Fame fitness evaluation (breaks rock-paper-scissors loops!)
+   */
   const AIEvolver = {
+    POP_SIZE: 8,
+    ELITE_COUNT: 2,
     state: null,
 
     init() {
-      this.state = this._load() || this._createDefaultState();
+      this.state = this._load() || this._createInitialPopulation(false);
       return this.state;
     },
 
-    _createDefaultState() {
-      return {
+    _createInitialPopulation(pureRandom = false) {
+      const pop = [];
+      for (let i = 0; i < this.POP_SIZE; i++) {
+        let genome;
+        let origin;
+        if (!pureRandom && i === 0 && MF.TRAINED_AI_GENOME) {
+          genome = { ...MF.TRAINED_AI_GENOME };
+          origin = '初始种子';
+        } else if (!pureRandom && i <= 3) {
+          genome = this.gaussianMutate(ARCHETYPE_EXAMINERS[(i - 1) % ARCHETYPE_EXAMINERS.length].genome, 0.25);
+          origin = '流派初态';
+        } else {
+          genome = randomGenome();
+          origin = '随机初始';
+        }
+        pop.push({
+          id: i + 1,
+          genome,
+          fitness: 50,
+          wins: 0,
+          losses: 0,
+          origin,
+          style: this.classifyStyle(genome),
+        });
+      }
+
+      const st = {
         generation: 1,
         totalMatches: 0,
         championWins: 0,
         challengerTakeovers: 0,
-        champion: { ...MF.TRAINED_AI_GENOME },
+        mutationSigma: 0.32,
+        diversity: this.calcDiversity(pop),
+        population: pop,
+        champion: { ...pop[0].genome },
+        championFitness: 50,
+        championStyle: pop[0].style,
+        hof: ARCHETYPE_EXAMINERS.map((e) => ({ name: e.name, genome: { ...e.genome } })),
         history: [
           {
             gen: 1,
-            note: '初始冠军（4代预训练基础版）',
-            power: this.calcRating(MF.TRAINED_AI_GENOME),
+            note: pureRandom ? 'GA 从零随机初始化 8 个体种群' : 'GA 初始化 8 个体多种群（含 3 大流派考官）',
+            bestFit: 50,
+            avgFit: 50,
           },
         ],
       };
+      this.state = st;
+      this._save();
+      return st;
     },
 
     resetToRookie() {
-      this.state = {
-        generation: 1,
-        totalMatches: 0,
-        championWins: 0,
-        challengerTakeovers: 0,
-        champion: { ...ROOKIE_GENOME },
-        history: [
-          {
-            gen: 1,
-            note: '从零开始（第1代萌新AI）',
-            power: this.calcRating(ROOKIE_GENOME),
-          },
-        ],
-      };
-      this._save();
-      return this.state;
+      return this._createInitialPopulation(true);
     },
 
     _load() {
@@ -78,7 +161,7 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (!parsed || !parsed.champion) return null;
+        if (!parsed || !Array.isArray(parsed.population) || !parsed.champion) return null;
         return parsed;
       } catch (_) {
         return null;
@@ -96,9 +179,20 @@
       return this.state.champion;
     },
 
+    classifyStyle(g) {
+      const scores = [
+        ['🛡️盾奶炮台', g.needFrontlineBoost + g.healerSynergyBoost + g.cannonLateBoost],
+        ['⚡冲锋刺客', g.counterRangedToCavalry + g.counterRangedToAssassin + (8 - g.cannonLateBoost) * 0.4],
+        ['🔱长矛防反', g.counterHeavyToSpear + g.counterCavalryToSpear + g.counterPikeToArcher],
+        ['🔮法师控场', g.counterLightToMage + g.counterPikeToMage + g.counterLightToHammer],
+        ['💎科技强化', g.upgradeAggression * 14 + g.needFrontlineBoost * 0.6],
+      ];
+      scores.sort((a, b) => b[1] - a[1]);
+      return scores[0][0];
+    },
+
     calcRating(g) {
-      // Intuitive tactical IQ score for display
-      const synergy = (g.needFrontlineBoost + g.healerSynergyBoost + g.cannonLateBoost) * 8;
+      const synergy = (g.needFrontlineBoost + g.healerSynergyBoost + g.cannonLateBoost) * 7.5;
       const counters =
         (g.counterHeavyToSpear +
           g.counterCavalryToSpear +
@@ -106,83 +200,324 @@
           g.counterRangedToCavalry +
           g.counterLightToMage +
           g.counterPikeToArcher) *
-        5;
-      const econ = g.upgradeAggression * 45;
-      return Math.round(60 + synergy + counters + econ);
-    },
-
-    mutate(genome, strength = 0.36) {
-      const out = { ...genome };
-      let changedCount = 0;
-      for (const k of KEYS) {
-        if (Math.random() < 0.45) {
-          const delta = (Math.random() * 2 - 1) * strength;
-          out[k] = Number(Math.max(0.2, Math.min(8.5, out[k] * (1 + delta) + (Math.random() - 0.5) * 0.35)).toFixed(2));
-          changedCount++;
-        }
-      }
-      if (changedCount === 0) {
-        const rk = KEYS[Math.floor(Math.random() * KEYS.length)];
-        out[rk] = Number(Math.max(0.2, Math.min(8.5, out[rk] + (Math.random() > 0.5 ? 0.6 : -0.4))).toFixed(2));
-      }
-      out.upgradeAggression = Number(Math.max(0.15, Math.min(1.0, out.upgradeAggression)).toFixed(2));
-      out.holdForUpgradeThreshold = Number(Math.max(0.55, Math.min(0.95, out.holdForUpgradeThreshold)).toFixed(2));
-      out.laughThreatCount = Math.max(2, Math.min(8, Math.round(out.laughThreatCount)));
-      out.laughFrontlinePush = Number(Math.max(0.35, Math.min(0.65, out.laughFrontlinePush)).toFixed(2));
-      return out;
+        4.8;
+      return Math.round(60 + synergy + counters + g.upgradeAggression * 42);
     },
 
     /**
-     * Record a finished Champion(team 0) vs Challenger(team 1) match.
-     * Evaluates castle damage first, then frontline push & kill advantage on timeout
-     * so every match reliably rewards strictly stronger tactics!
+     * Normalized genetic diversity (0..100%) across the population.
+     * Used to trigger immigrant injection when diversity collapses.
      */
-    recordEvolutionMatch(challengerGenome, winner, timeSec, hp0, hp1, kills0 = 0, kills1 = 0, frontX = 1600) {
+    calcDiversity(pop) {
+      if (!pop || pop.length < 2) return 0;
+      let sumStd = 0;
+      for (const k of KEYS) {
+        const [lo, hi] = GENE_BOUNDS[k];
+        const span = Math.max(0.01, hi - lo);
+        const vals = pop.map((ind) => (ind.genome[k] - lo) / span);
+        const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+        const variance = vals.reduce((a, v) => a + (v - mean) * (v - mean), 0) / vals.length;
+        sumStd += Math.sqrt(variance);
+      }
+      return Math.min(100, Math.round((sumStd / KEYS.length) * 320));
+    },
+
+    /**
+     * BLX-alpha Crossover: blends two parent chromosomes with slight exploration margin.
+     */
+    crossover(pA, pB) {
+      const child = {};
+      for (const k of KEYS) {
+        const a = pA[k];
+        const b = pB[k];
+        if (Math.random() < 0.5) {
+          // Uniform gene pick
+          child[k] = clampGene(k, Math.random() < 0.5 ? a : b);
+        } else {
+          // BLX-0.25 arithmetic blend
+          const lo = Math.min(a, b);
+          const hi = Math.max(a, b);
+          const d = hi - lo;
+          const v = lo - 0.25 * d + Math.random() * (d * 1.5);
+          child[k] = clampGene(k, v);
+        }
+      }
+      return child;
+    },
+
+    /**
+     * Adaptive Gaussian Mutation (step size annealed by sigma).
+     */
+    gaussianMutate(genome, sigma = 0.28) {
+      const out = { ...genome };
+      for (const k of KEYS) {
+        if (Math.random() < 0.35) {
+          const [lo, hi] = GENE_BOUNDS[k];
+          const step = randn() * sigma * (hi - lo) * 0.28;
+          out[k] = clampGene(k, out[k] + step);
+        }
+      }
+      return out;
+    },
+
+    // Compatibility alias for live watch mode
+    mutate(genome, sigma) {
+      return this.gaussianMutate(genome, sigma || this.state.mutationSigma);
+    },
+
+    /**
+     * Generate a GA offspring challenger for live watch mode using real GA operators:
+     * Crossover of two tournament-selected parents + Gaussian mutation (or Immigrant).
+     */
+    breedLiveChallenger() {
+      if (!this.state) this.init();
+      const pop = this.state.population;
+      const sigma = this.state.mutationSigma;
+
+      // Low diversity -> inject fresh immigrant to escape local optimum!
+      if (this.state.diversity < 22 && Math.random() < 0.5) {
+        const g = randomGenome();
+        return { genome: g, origin: '🌍基因移民', style: this.classifyStyle(g) };
+      }
+
+      const p1 = this._tournamentPick(pop);
+      const p2 = this._tournamentPick(pop);
+      if (p1 !== p2 && Math.random() < 0.72) {
+        const crossed = this.crossover(p1.genome, p2.genome);
+        const child = this.gaussianMutate(crossed, sigma * 0.75);
+        return {
+          genome: child,
+          origin: `🧬杂交(${p1.style.slice(0, 2)}×${p2.style.slice(0, 2)})`,
+          style: this.classifyStyle(child),
+        };
+      }
+
+      const mutated = this.gaussianMutate(p1.genome, sigma);
+      return {
+        genome: mutated,
+        origin: `🎲高斯变异(σ=${sigma.toFixed(2)})`,
+        style: this.classifyStyle(mutated),
+      };
+    },
+
+    _tournamentPick(pop, k = 3) {
+      let best = pop[Math.floor(Math.random() * pop.length)];
+      for (let i = 1; i < k; i++) {
+        const cand = pop[Math.floor(Math.random() * pop.length)];
+        if (cand.fitness > best.fitness) best = cand;
+      }
+      return best;
+    },
+
+    /**
+     * Headless single match helper returning fitness delta for team 0.
+     */
+    _simMatch(g0, g1, seed, maxSec = 135) {
+      const core = new MF.BattleCore({ mode: 'skirmish', difficulty: 'hard', seed });
+      const ai0 = new MF.BattleAI(0, g0);
+      const ai1 = new MF.BattleAI(1, g1);
+      for (let i = 0; i < 60 * maxSec; i++) {
+        ai0.update(1 / 60, core);
+        ai1.update(1 / 60, core);
+        core.step(1 / 60);
+        if (core.status === 'ended') break;
+      }
+      const hpDiff = (core.teams[0].hp - core.teams[1].hp) / MF.CONST.BASE_MAX_HP;
+      const push = (core.getFrontlineX() - 1600) / 1400;
+      const killDiff = (core.teams[0].kills - core.teams[1].kills) * 0.015;
+      let winBonus = 0;
+      if (core.winner === 0) winBonus = 1.0 + (maxSec - core.time) / (maxSec * 2);
+      else if (core.winner === 1) winBonus = -1.0;
+      return {
+        winner: core.winner,
+        score0: 50 + (winBonus * 26 + hpDiff * 16 + push * 8 + killDiff * 10),
+        time: core.time,
+      };
+    },
+
+    /**
+     * Run ONE FULL GA GENERATION:
+     * 1. Evaluate every individual in the population against Hall of Fame multi-style examiners + peer
+     * 2. Rank by multi-opponent fitness (eliminating rock-paper-scissors bias!)
+     * 3. Elitism (keep top 2) + Tournament Selection + BLX Crossover + Annealed Gaussian Mutation + Immigrant
+     */
+    runGAGeneration() {
       if (!this.state) this.init();
       const s = this.state;
+      const pop = s.population;
+      const hof = s.hof;
+
+      // 1. Evaluate population against Hall of Fame league (3 archetypes + past champ)
+      for (let i = 0; i < pop.length; i++) {
+        const ind = pop[i];
+        let totalScore = 0;
+        let wins = 0;
+        let losses = 0;
+
+        // Play 2 diverse HoF examiners + 1 peer (balanced & fast in browser!)
+        const opp1 = hof[i % hof.length].genome;
+        const opp2 = hof[(i + 1) % hof.length].genome;
+        const peer = pop[(i + 3) % pop.length].genome;
+
+        for (const [oi, opp] of [opp1, opp2, peer].entries()) {
+          const r = this._simMatch(ind.genome, opp, (Date.now() + i * 131 + oi * 977) >>> 0, 125);
+          totalScore += r.score0;
+          if (r.winner === 0 || (r.winner === null && r.score0 > 52)) wins++;
+          else if (r.winner === 1 || r.score0 < 48) losses++;
+          s.totalMatches += 1;
+        }
+
+        ind.fitness = Number((totalScore / 3).toFixed(1));
+        ind.wins = wins;
+        ind.losses = losses;
+        ind.style = this.classifyStyle(ind.genome);
+      }
+
+      // 2. Sort by fitness descending
+      pop.sort((a, b) => b.fitness - a.fitness);
+      const best = pop[0];
+      const avgFit = Number((pop.reduce((acc, x) => acc + x.fitness, 0) / pop.length).toFixed(1));
+
+      // Update Hall of Fame with new champion if distinct
+      s.generation += 1;
+      s.champion = { ...best.genome };
+      s.championFitness = best.fitness;
+      s.championStyle = best.style;
+
+      if (hof.length >= 5) hof.splice(3, 1); // Keep 3 fixed archetypes + 2 recent champs
+      hof.push({ name: `Gen${s.generation}冠军(${best.style})`, genome: { ...best.genome } });
+
+      // 3. Simulated annealing of mutation sigma (with floor & diversity rebound)
+      s.diversity = this.calcDiversity(pop);
+      if (s.diversity < 25) {
+        s.mutationSigma = Math.min(0.45, Number((s.mutationSigma + 0.08).toFixed(2)));
+      } else {
+        s.mutationSigma = Math.max(0.14, Number((s.mutationSigma * 0.93).toFixed(2)));
+      }
+
+      // 4. Breed next generation: Elitism + Crossover + Mutation + 1 Immigrant
+      const nextPop = [];
+      for (let e = 0; e < this.ELITE_COUNT; e++) {
+        nextPop.push({
+          ...pop[e],
+          genome: { ...pop[e].genome },
+          origin: e === 0 ? '👑精英冠军' : '⭐精英亚军',
+        });
+      }
+
+      while (nextPop.length < this.POP_SIZE - 1) {
+        const p1 = this._tournamentPick(pop, 3);
+        const p2 = this._tournamentPick(pop, 3);
+        const childG = this.gaussianMutate(this.crossover(p1.genome, p2.genome), s.mutationSigma);
+        nextPop.push({
+          id: nextPop.length + 1,
+          genome: childG,
+          fitness: avgFit,
+          wins: 0,
+          losses: 0,
+          origin: `🧬杂交(${p1.style.slice(0, 2)}×${p2.style.slice(0, 2)})`,
+          style: this.classifyStyle(childG),
+        });
+      }
+
+      // 1 Random Immigrant every generation for permanent exploration
+      const immG = randomGenome();
+      nextPop.push({
+        id: this.POP_SIZE,
+        genome: immG,
+        fitness: 45,
+        wins: 0,
+        losses: 0,
+        origin: '🌍基因移民',
+        style: this.classifyStyle(immG),
+      });
+
+      s.population = nextPop;
+      s.diversity = this.calcDiversity(nextPop);
+      const summary = `GA Gen ${s.generation}：最高适应度 ${best.fitness}（均分 ${avgFit}）· 冠军 ${best.style}`;
+      s.history.unshift({
+        gen: s.generation,
+        note: summary,
+        bestFit: best.fitness,
+        avgFit,
+      });
+      if (s.history.length > 16) s.history.pop();
+      this._save();
+
+      return {
+        generation: s.generation,
+        bestFit: best.fitness,
+        avgFit,
+        diversity: s.diversity,
+        style: best.style,
+        summary,
+      };
+    },
+
+    /**
+     * Record a live watched match (Champion vs GA-bred Challenger).
+     * If Challenger beats Champion, verify it against a random HoF examiner too
+     * so rock-paper-scissors flukes don't replace a strong all-rounder!
+     */
+    recordEvolutionMatch(challengerObj, winner, timeSec, hp0, hp1, kills0 = 0, kills1 = 0, frontX = 1600) {
+      if (!this.state) this.init();
+      const s = this.state;
+      const challengerGenome = challengerObj.genome || challengerObj;
+      const origin = challengerObj.origin || '🎲变异体';
+      const style = challengerObj.style || this.classifyStyle(challengerGenome);
       s.totalMatches += 1;
 
       let challengerWon = winner === 1;
       if (winner === null) {
-        if (hp1 !== hp0) {
-          challengerWon = hp1 > hp0;
-        } else {
-          // Red (team 1) pushes left (smaller X is better for Red)
-          const pushScore = (1600 - frontX) / 100;
-          const killScore = (kills1 - kills0) * 0.4;
-          challengerWon = pushScore + killScore > 1.2;
-        }
+        if (hp1 !== hp0) challengerWon = hp1 > hp0;
+        else challengerWon = (1600 - frontX) / 100 + (kills1 - kills0) * 0.4 > 1.2;
       }
+
       let promoted = false;
       let summary = '';
 
       if (challengerWon) {
-        promoted = true;
-        s.generation += 1;
-        s.challengerTakeovers += 1;
-        s.championWins = 0;
-        const diffDesc = this._describeKeyShift(s.champion, challengerGenome);
-        s.champion = { ...challengerGenome };
-        summary = `进化突破！Gen ${s.generation} 新冠军登基（${Math.round(timeSec)}s，${diffDesc}）`;
-        s.history.unshift({
-          gen: s.generation,
-          note: `${Math.round(timeSec)}s 击败前代 · ${diffDesc}`,
-          power: this.calcRating(s.champion),
-        });
-        if (s.history.length > 14) s.history.pop();
+        // Hall of Fame League verification: challenger must also survive/win vs a different archetype examiner!
+        const examiner = s.hof[s.totalMatches % ARCHETYPE_EXAMINERS.length];
+        const hofCheck = this._simMatch(challengerGenome, examiner.genome, (Date.now() + 77) >>> 0, 115);
+        s.totalMatches += 1;
+
+        if (hofCheck.score0 >= 47) {
+          promoted = true;
+          s.generation += 1;
+          s.challengerTakeovers += 1;
+          s.championWins = 0;
+          s.champion = { ...challengerGenome };
+          s.championStyle = style;
+          s.championFitness = Number(Math.max(s.championFitness + 1.5, hofCheck.score0 + 6).toFixed(1));
+          // Replace weakest individual in population with new champion
+          s.population[s.population.length - 1] = {
+            id: s.population.length,
+            genome: { ...challengerGenome },
+            fitness: s.championFitness,
+            wins: 2,
+            losses: 0,
+            origin,
+            style,
+          };
+          s.diversity = this.calcDiversity(s.population);
+          summary = `🧬 GA 突破！Gen ${s.generation} [${style}]（${origin}）通过 ${examiner.name} 复核登基！`;
+          s.history.unshift({ gen: s.generation, note: summary, bestFit: s.championFitness, avgFit: s.championFitness });
+          if (s.history.length > 16) s.history.pop();
+        } else {
+          // Beat champion only via rock-paper-scissors cheese, failed HoF exam!
+          s.championWins += 1;
+          summary = `⚖️ ${origin}[${style}] 虽克制前代，但未通过 ${examiner.name} 复核，冠军 Gen ${s.generation} 保留！`;
+        }
       } else {
         s.championWins += 1;
-        summary = `Gen ${s.generation} 卫冕成功（连胜 ${s.championWins} 局，用时 ${Math.round(timeSec)}s）`;
+        summary = `👑 Gen ${s.generation} [${s.championStyle}] 守擂成功（连胜 ${s.championWins} 局，${Math.round(timeSec)}s）`;
       }
 
       this._save();
       return { promoted, gen: s.generation, summary };
     },
 
-    /**
-     * Online learning when a human beats the AI: nudge counter weights against
-     * the player's most-used unit class so the AI adapts next game!
-     */
     learnFromPlayerWin(core) {
       if (!this.state) this.init();
       const counts = { heavy: 0, cavalry: 0, ranged: 0, light: 0, pike: 0 };
@@ -192,100 +527,36 @@
       const g = { ...this.state.champion };
       let lesson = '强化综合运营';
       if (counts.heavy >= 2) {
-        g.counterHeavyToSpear = Number(Math.min(8, g.counterHeavyToSpear + 0.45).toFixed(2));
-        lesson = '学会加强长矛反重甲';
+        g.counterHeavyToSpear = clampGene('counterHeavyToSpear', g.counterHeavyToSpear + 0.55);
+        lesson = '加强长矛反重甲';
       } else if (counts.cavalry >= 2) {
-        g.counterCavalryToSpear = Number(Math.min(8, g.counterCavalryToSpear + 0.5).toFixed(2));
-        lesson = '学会加强长矛反冲锋';
+        g.counterCavalryToSpear = clampGene('counterCavalryToSpear', g.counterCavalryToSpear + 0.55);
+        lesson = '加强长矛反冲锋';
       } else if (counts.ranged >= 3) {
-        g.counterRangedToShield = Number(Math.min(8, g.counterRangedToShield + 0.45).toFixed(2));
-        g.counterRangedToCavalry = Number(Math.min(8, g.counterRangedToCavalry + 0.4).toFixed(2));
-        lesson = '学会用盾蛙/冲锋克远程';
+        g.counterRangedToShield = clampGene('counterRangedToShield', g.counterRangedToShield + 0.5);
+        g.counterRangedToCavalry = clampGene('counterRangedToCavalry', g.counterRangedToCavalry + 0.5);
+        lesson = '加强盾蛙/冲锋克远程';
       } else if (counts.light >= 4) {
-        g.counterLightToMage = Number(Math.min(8, g.counterLightToMage + 0.45).toFixed(2));
-        lesson = '学会用法师克制人海';
+        g.counterLightToMage = clampGene('counterLightToMage', g.counterLightToMage + 0.5);
+        lesson = '加强法师清人海';
       } else {
-        g.upgradeAggression = Number(Math.min(1, g.upgradeAggression + 0.06).toFixed(2));
+        g.upgradeAggression = clampGene('upgradeAggression', g.upgradeAggression + 0.06);
       }
 
       this.state.generation += 1;
       this.state.totalMatches += 1;
       this.state.champion = g;
+      this.state.championStyle = this.classifyStyle(g);
+      this.state.population[0].genome = { ...g };
       this.state.history.unshift({
         gen: this.state.generation,
-        note: `败于玩家后反思：${lesson}`,
-        power: this.calcRating(g),
+        note: `败于玩家后定向基因进化：${lesson}`,
+        bestFit: this.state.championFitness,
+        avgFit: this.state.championFitness,
       });
-      if (this.state.history.length > 14) this.state.history.pop();
+      if (this.state.history.length > 16) this.state.history.pop();
       this._save();
       return { gen: this.state.generation, lesson };
-    },
-
-    /**
-     * Fast headless batch training (runs N full battles in ~0.3s so user can accelerate evolution).
-     */
-    runFastBatch(count = 5) {
-      if (!this.state) this.init();
-      let promotions = 0;
-      for (let i = 0; i < count; i++) {
-        const strength = Math.max(0.18, 0.42 - this.state.generation * 0.01);
-        const challenger = this.mutate(this.state.champion, strength);
-        const core = new MF.BattleCore({
-          mode: 'skirmish',
-          difficulty: 'hard',
-          seed: (Date.now() + i * 997) >>> 0,
-        });
-        const ai0 = new MF.BattleAI(0, this.state.champion);
-        const ai1 = new MF.BattleAI(1, challenger);
-        const maxSteps = 60 * 130;
-        for (let step = 0; step < maxSteps; step++) {
-          ai0.update(1 / 60, core);
-          ai1.update(1 / 60, core);
-          core.step(1 / 60);
-          if (core.status === 'ended') break;
-        }
-        const res = this.recordEvolutionMatch(
-          challenger,
-          core.winner,
-          core.time,
-          core.teams[0].hp,
-          core.teams[1].hp,
-          core.teams[0].kills,
-          core.teams[1].kills,
-          core.getFrontlineX()
-        );
-        if (res.promoted) promotions += 1;
-      }
-      return {
-        generation: this.state.generation,
-        totalMatches: this.state.totalMatches,
-        promotions,
-      };
-    },
-
-    _describeKeyShift(oldG, newG) {
-      const labels = {
-        needFrontlineBoost: '前排意识',
-        healerSynergyBoost: '奶妈协同',
-        cannonLateBoost: '巨炮拆塔',
-        counterHeavyToSpear: '长矛反重',
-        counterCavalryToSpear: '长矛反骑',
-        counterRangedToShield: '盾抗远程',
-        counterRangedToCavalry: '冲锋切后',
-        counterLightToMage: '法师清场',
-        counterPikeToArcher: '弓箭点矛',
-        upgradeAggression: '强化运营',
-      };
-      let bestKey = 'needFrontlineBoost';
-      let bestDiff = 0;
-      for (const k of Object.keys(labels)) {
-        const d = (newG[k] || 0) - (oldG[k] || 0);
-        if (Math.abs(d) > Math.abs(bestDiff)) {
-          bestDiff = d;
-          bestKey = k;
-        }
-      }
-      return `${labels[bestKey]}${bestDiff >= 0 ? '↑' : '↓'}`;
     },
   };
 

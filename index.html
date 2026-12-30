@@ -193,23 +193,25 @@
         <div class="evo-bar hidden" id="evoBar">
           <div class="evo-top">
             <div class="evo-metrics">
-              <span class="evo-pill gen">🧬 冠军 <b id="evoGen">Gen 1</b></span>
-              <span class="evo-pill">已训练 <b id="evoTotal">0</b> 局</span>
-              <span class="evo-pill">卫冕 <b id="evoStreak">0</b> 连胜</span>
-              <span class="evo-pill iq">战术IQ <b id="evoRating">100</b></span>
+              <span class="evo-pill gen">🧬 GA <b id="evoGen">Gen 1</b></span>
+              <span class="evo-pill">流派 <b id="evoStyle">🛡️盾奶炮台</b></span>
+              <span class="evo-pill iq">适应度 <b id="evoRating">50.0</b></span>
+              <span class="evo-pill">多样性 <b id="evoDiv">50%</b></span>
+              <span class="evo-pill">变异σ <b id="evoSigma">0.32</b></span>
+              <span class="evo-pill">对局 <b id="evoTotal">0</b></span>
             </div>
             <div class="evo-controls">
               <button class="evo-btn active" data-speed="1">1x</button>
               <button class="evo-btn" data-speed="4">4x</button>
               <button class="evo-btn" data-speed="12">12x</button>
-              <button class="evo-btn fast" id="btnEvoFast">⚡ 特训+5局</button>
+              <button class="evo-btn fast" id="btnEvoFast">⚡ 进化一整代GA</button>
               <button class="evo-btn fight" id="btnEvoFight">⚔️ 挑战冠军</button>
-              <button class="evo-btn reset" id="btnEvoReset" title="重置为第1代萌新AI从零观察进化">重置萌新</button>
+              <button class="evo-btn reset" id="btnEvoReset" title="随机重置8个体初始种群">重置种群</button>
             </div>
           </div>
           <div class="evo-bottom">
             <div class="evo-dna" id="evoDnaBars"></div>
-            <div class="evo-log" id="evoLog">等待第 1 局进化对决结果...</div>
+            <div class="evo-log" id="evoLog">GA 种群已就绪，正在观战冠军 vs 杂交/变异后代...</div>
           </div>
         </div>
       </footer>
